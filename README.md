@@ -437,6 +437,11 @@ Three custom properties theme it, set on `:root` for every bar or on a box for i
 | `--scrollbar-size` | `0.5rem` | the bar's width, or height along the bottom, and its thumb's corner radius |
 | `--scrollbar-thumb-color` | `#b4bac9` | the part that moves |
 | `--scrollbar-track-color` | `transparent` | the groove behind it, and the corner where two bars meet |
+| `--scrollbar-track-inset-top` | `0px` | how far below the box's top the vertical bar's groove starts: a sticky table head's height |
+| `--scrollbar-track-inset-bottom` | `0px` | how far above the box's bottom it ends: a sticky table foot's height |
+
+A table that scrolls inside its box with a sticky head (and foot) keeps the bar beside its rows by setting the two insets
+to their heights on the box. Chrome, Edge and Safari honour them; Firefox's thin bar runs the box's full height.
 
 Set no `scrollbar-width` or `scrollbar-color` of your own on the box: Chrome 121+ draws its plain bar once either is
 set, and ignores the stylesheet's.
@@ -710,6 +715,11 @@ test one opening on load, put its markup in place before installing, in a test f
 Run this package's suite with `npm test`: oxlint, then Vitest.
 
 ## Upgrading
+
+### From 0.8
+
+Nothing changes for a page on 0.8. The scrollbar stylesheet reads two new properties, `--scrollbar-track-inset-top` and
+`--scrollbar-track-inset-bottom` (both `0px`), to keep a sticky table head and foot clear of the bar.
 
 ### From 0.7
 

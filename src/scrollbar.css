@@ -10,6 +10,8 @@
     --scrollbar-size: 0.5rem;
     --scrollbar-thumb-color: #b4bac9;
     --scrollbar-track-color: transparent;
+    --scrollbar-track-inset-top: 0px;
+    --scrollbar-track-inset-bottom: 0px;
 }
 
 .scrollbar::-webkit-scrollbar {
@@ -19,6 +21,13 @@
 
 .scrollbar::-webkit-scrollbar-track {
     background: var(--scrollbar-track-color);
+}
+
+/* A table's sticky head and foot sit inside the scrolling box: the vertical bar's groove starts below the one and ends
+   above the other, so the bar runs beside the rows that move. Chromium and Safari only. */
+.scrollbar::-webkit-scrollbar-track:vertical {
+    margin-top: var(--scrollbar-track-inset-top);
+    margin-bottom: var(--scrollbar-track-inset-bottom);
 }
 
 .scrollbar::-webkit-scrollbar-thumb {
