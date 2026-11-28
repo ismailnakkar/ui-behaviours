@@ -436,12 +436,14 @@ Three custom properties theme it, set on `:root` for every bar or on a box for i
 |---|---|---|
 | `--scrollbar-size` | `0.5rem` | the bar's width, or height along the bottom, and its thumb's corner radius |
 | `--scrollbar-thumb-color` | `#b4bac9` | the part that moves |
-| `--scrollbar-track-color` | `transparent` | the groove behind it, and the corner where two bars meet |
+| `--scrollbar-track-color` | `transparent` | the groove behind it, the bar's column beside the insets, and the corner where two bars meet |
 | `--scrollbar-track-inset-top` | `0px` | how far below the box's top the vertical bar's groove starts: a sticky table head's height |
 | `--scrollbar-track-inset-bottom` | `0px` | how far above the box's bottom it ends: a sticky table foot's height |
 
 A table that scrolls inside its box with a sticky head (and foot) keeps the bar beside its rows by setting the two insets
-to their heights on the box. Chrome, Edge and Safari honour them; Firefox's thin bar runs the box's full height.
+to their heights on the box. Chrome, Edge and Safari honour them; Firefox's thin bar runs the box's full height. Beside
+the head and foot the bar's column shows the track colour: give the box a track colour that matches them, or the column
+there shows the box through a transparent one.
 
 Set no `scrollbar-width` or `scrollbar-color` of your own on the box: Chrome 121+ draws its plain bar once either is
 set, and ignores the stylesheet's.
@@ -715,6 +717,11 @@ test one opening on load, put its markup in place before installing, in a test f
 Run this package's suite with `npm test`: oxlint, then Vitest.
 
 ## Upgrading
+
+### From 0.9
+
+Nothing changes for a page on 0.9 whose track is `transparent`, the default. With a track colour set, the bar's column
+beside a sticky head or foot now shows it too, instead of the box's background.
 
 ### From 0.8
 

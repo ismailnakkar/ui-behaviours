@@ -14,9 +14,12 @@
     --scrollbar-track-inset-bottom: 0px;
 }
 
+/* The bar's whole column takes the track colour, so beside a sticky head or foot (the insets below), where there is no
+   groove, it matches the groove rather than showing the box through. */
 .scrollbar::-webkit-scrollbar {
     width: var(--scrollbar-size);
     height: var(--scrollbar-size);
+    background: var(--scrollbar-track-color);
 }
 
 .scrollbar::-webkit-scrollbar-track {
