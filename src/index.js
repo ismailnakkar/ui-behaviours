@@ -1,4 +1,5 @@
 import {closestTo, isCheckbox, isRadio, moveFocusTo, once} from './helpers.js';
+import {installScrollbarInsets} from './scrollbar.js';
 import {installSteps} from './steps.js';
 
 const COPY_FLASH_MS = 1500;
@@ -48,6 +49,7 @@ export const installUiBehaviours = once(() => {
     // First: a stepper dialog opened on load shows its step before showModal() moves focus in.
     installSteps();
     openOnLoad();
+    installScrollbarInsets();
 });
 
 export async function copyText(text) {

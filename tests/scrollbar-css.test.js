@@ -8,7 +8,10 @@ const readme = readFileSync('README.md', 'utf8');
 const PROPERTY = /--scrollbar-[a-z-]+/g;
 
 const defaultsBlock = css.match(/:where\(:root\) \{([^}]*)\}/)[1];
-const declared = new Set([...defaultsBlock.matchAll(/(--scrollbar-[a-z-]+):/g)].map(([, property]) => property));
+/** Each property registered with @property, => its block. */
+const registered = new Map([...css.matchAll(/@property (--scrollbar-[a-z-]+) \{([^}]*)\}/g)].map(([, property, block]) => [property, block]));
+/** The properties given a default: in :where(:root), or as a registered one's initial value. */
+const declared = new Set([...[...defaultsBlock.matchAll(/(--scrollbar-[a-z-]+):/g)].map(([, property]) => property), ...registered.keys()]);
 const reads = new Set([...css.matchAll(/var\((--scrollbar-[a-z-]+)\)/g)].map(([, property]) => property));
 
 const FIREFOX_GUARD = '@supports not selector(::-webkit-scrollbar) {';
@@ -16,6 +19,13 @@ const FIREFOX_GUARD = '@supports not selector(::-webkit-scrollbar) {';
 describe('scrollbar.css', () => {
     it('gives every property it reads a default in :where(:root)', () => {
         expect([...reads].filter((property) => !declared.has(property))).toEqual([]);
+    });
+
+    // installUiBehaviours() sets them on one box: a bar inside it, or a page carrying them, keeps 0px.
+    it('keeps the two insets to the box they are set on', () => {
+        for (const edge of ['top', 'bottom']) {
+            expect(registered.get(`--scrollbar-track-inset-${edge}`)).toMatch(/inherits: false;[\s\S]*initial-value: 0px;/);
+        }
     });
 
     it('reads every property it declares', () => {

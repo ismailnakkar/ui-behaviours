@@ -430,20 +430,24 @@ A Sass stylesheet can load it as a module and extend the class onto its own sele
 }
 ```
 
-Three custom properties theme it, set on `:root` for every bar or on a box for its own:
+Custom properties theme it: the first three set on `:root` for every bar or on a box for its own, the insets on the
+box only (they don't inherit):
 
 | Property | Default | Is |
 |---|---|---|
 | `--scrollbar-size` | `0.5rem` | the bar's width, or height along the bottom, and its thumb's corner radius |
 | `--scrollbar-thumb-color` | `#b4bac9` | the part that moves |
 | `--scrollbar-track-color` | `transparent` | the groove behind it, the bar's column beside the insets, and the corner where two bars meet |
-| `--scrollbar-track-inset-top` | `0px` | how far below the box's top the vertical bar's groove starts: a sticky table head's height |
-| `--scrollbar-track-inset-bottom` | `0px` | how far above the box's bottom it ends: a sticky table foot's height |
+| `--scrollbar-track-inset-top` | `0px` | how far below the box's top the vertical bar's groove starts: a sticky table head's height, measured for you |
+| `--scrollbar-track-inset-bottom` | `0px` | how far above the box's bottom it ends: a sticky table foot's height, measured for you |
 
-A table that scrolls inside its box with a sticky head (and foot) keeps the bar beside its rows by setting the two insets
-to their heights on the box. Chrome, Edge and Safari honour them; Firefox's thin bar runs the box's full height. Beside
-the head and foot the bar's column shows the track colour: give the box a track colour that matches them, or the column
-there shows the box through a transparent one.
+A table that scrolls inside its box with a sticky head (and foot) keeps the bar beside its rows: `installUiBehaviours()`
+sets the two insets on the box to the head's and foot's heights, and keeps them as those change (a font loading, a zoom,
+a label wrapping). It finds them by their styles, a head (or its cells) stuck by its `top` or a foot by its `bottom`, in a
+table whose nearest clipping ancestor scrolls, so a box that extends `.scrollbar` in Sass qualifies as well; it reads
+the page as it loads, so a table added later keeps the full-height bar. Chrome, Edge and Safari honour the insets; Firefox's thin bar runs the
+box's full height, as does every bar before the script runs. Beside the head and foot the bar's column shows the track
+colour: give the box a track colour that matches them, or the column there shows the box through a transparent one.
 
 Set no `scrollbar-width` or `scrollbar-color` of your own on the box: Chrome 121+ draws its plain bar once either is
 set, and ignores the stylesheet's.
@@ -646,7 +650,7 @@ stylesheet does.
 
 | Import | Does |
 |---|---|
-| `installUiBehaviours()` | listens on the document for every behaviour above, opens the `data-open-on-load` dialogs and shows each stepper at the step it opens at; later calls do nothing |
+| `installUiBehaviours()` | listens on the document for every behaviour above, opens the `data-open-on-load` dialogs, shows each stepper at the step it opens at and keeps each scrolling table's [scrollbar insets](#scrollbars); later calls do nothing |
 | `copyText(text)` | the copy buttons' clipboard write: resolves to `true` when the clipboard took the text, `false` where `navigator.clipboard` is absent (plain http) or refuses |
 | `post(url, body)` | `fetch()`es a `FormData` or `URLSearchParams` body to `url` as a POST that Laravel answers as an AJAX request; resolves to the `Response` |
 | `installRangePicker()`, from `@ismailnakkar/ui-behaviours/range-picker` | listens on the document for range pickers and writes those already on the page; later calls do nothing |
@@ -720,8 +724,15 @@ Run this package's suite with `npm test`: oxlint, then Vitest.
 
 ### From 0.9
 
-Nothing changes for a page on 0.9 whose track is `transparent`, the default. With a track colour set, the bar's column
-beside a sticky head or foot now shows it too, instead of the box's background.
+`installUiBehaviours()` now sets `--scrollbar-track-inset-top` and `--scrollbar-track-inset-bottom` itself, on the box of
+each table whose head or foot sticks, from their measured heights: delete the heights your stylesheet set. Its inline
+values win over a stylesheet's.
+
+The two insets no longer inherit (`@property`, `inherits: false`): set them on the scrolling box itself, not on an
+ancestor or `:root`.
+
+From 0.9.0: nothing changes for a page whose track is `transparent`, the default. With a track colour set, the bar's
+column beside a sticky head or foot shows it too, instead of the box's background (0.9.1).
 
 ### From 0.8
 

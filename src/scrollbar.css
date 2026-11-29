@@ -10,8 +10,20 @@
     --scrollbar-size: 0.5rem;
     --scrollbar-thumb-color: #b4bac9;
     --scrollbar-track-color: transparent;
-    --scrollbar-track-inset-top: 0px;
-    --scrollbar-track-inset-bottom: 0px;
+}
+
+/* A box's insets are its own (installUiBehaviours() measures them per box): a bar inside it, or beside it under a page
+   that carries them, starts at 0px. */
+@property --scrollbar-track-inset-top {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --scrollbar-track-inset-bottom {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
 }
 
 /* The bar's whole column takes the track colour, so beside a sticky head or foot (the insets below), where there is no
