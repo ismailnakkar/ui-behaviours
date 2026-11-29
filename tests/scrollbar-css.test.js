@@ -7,25 +7,39 @@ const readme = readFileSync('README.md', 'utf8');
 
 const PROPERTY = /--scrollbar-[a-z-]+/g;
 
-const defaultsBlock = css.match(/:where\(:root\) \{([^}]*)\}/)[1];
-/** Each property registered with @property, => its block. */
-const registered = new Map([...css.matchAll(/@property (--scrollbar-[a-z-]+) \{([^}]*)\}/g)].map(([, property, block]) => [property, block]));
-/** The properties given a default: in :where(:root), or as a registered one's initial value. */
-const declared = new Set([...[...defaultsBlock.matchAll(/(--scrollbar-[a-z-]+):/g)].map(([, property]) => property), ...registered.keys()]);
+/** The two default blocks: the themed values on :root, each box's own insets on the class. */
+const ROOT = ':where(:root)';
+const BOX = ':where(.scrollbar)';
+
+/** The declarations of the block the selector opens, or '' where it opens none. */
+function block(selector) {
+    const start = css.indexOf(`${selector} {`);
+
+    return start === -1 ? '' : css.slice(start, css.indexOf('}', start));
+}
+
+const declares = (selector) => [...block(selector).matchAll(/(--scrollbar-[a-z-]+):/g)].map(([, property]) => property);
+
+/** The properties given a default, in either block. */
+const declared = new Set([...declares(ROOT), ...declares(BOX)]);
 const reads = new Set([...css.matchAll(/var\((--scrollbar-[a-z-]+)\)/g)].map(([, property]) => property));
 
 const FIREFOX_GUARD = '@supports not selector(::-webkit-scrollbar) {';
 
 describe('scrollbar.css', () => {
-    it('gives every property it reads a default in :where(:root)', () => {
+    it('gives every property it reads a default', () => {
         expect([...reads].filter((property) => !declared.has(property))).toEqual([]);
     });
 
-    // installUiBehaviours() sets them on one box: a bar inside it, or a page carrying them, keeps 0px.
-    it('keeps the two insets to the box they are set on', () => {
-        for (const edge of ['top', 'bottom']) {
-            expect(registered.get(`--scrollbar-track-inset-${edge}`)).toMatch(/inherits: false;[\s\S]*initial-value: 0px;/);
-        }
+    // A measured box's insets reach no bar inside it, nor does a value on :root or an ancestor.
+    it('starts the insets at 0px on each box', () => {
+        expect(block(BOX)).toMatch(/--scrollbar-track-inset-top: 0px;/);
+        expect(block(BOX)).toMatch(/--scrollbar-track-inset-bottom: 0px;/);
+    });
+
+    // The track reads the insets from its box by inheritance: registered with inherits: false, it never sees them.
+    it('registers no property', () => {
+        expect(css).not.toContain('@property');
     });
 
     it('reads every property it declares', () => {
@@ -39,10 +53,12 @@ describe('scrollbar.css', () => {
     });
 
     it('styles only the scrollbar class', () => {
-        const selectors = [...css.matchAll(/^([^@{}\s][^{]*)\{/gm)].map(([, selector]) => selector.trim()).filter((selector) => selector !== ':where(:root)');
+        const selectors = [...css.matchAll(/^([^@{}\s][^{]*)\{/gm)]
+            .map(([, selector]) => selector.trim())
+            .filter((selector) => selector !== ROOT);
 
         expect(selectors.length).toBeGreaterThan(0);
-        expect(selectors.filter((selector) => !selector.startsWith('.scrollbar'))).toEqual([]);
+        expect(selectors.filter((selector) => selector !== BOX && !selector.startsWith('.scrollbar'))).toEqual([]);
     });
 
     // Chrome 121+ reads the standard pair too, and drops every ::-webkit-scrollbar rule once either is set.

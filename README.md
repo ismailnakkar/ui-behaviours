@@ -24,8 +24,9 @@ optional peer dependency (`npm i cally`). Type declarations are included.
 ## Usage
 
 Call `installUiBehaviours()` once from the layout's script, on every page, after the page is parsed (a module or a
-deferred script): it also opens the page's `data-open-on-load` dialogs and shows each stepper at the step it opens at. A
-second call does nothing.
+deferred script): it also opens the page's `data-open-on-load` dialogs, shows each stepper at the step it opens at and
+measures each scrolling table's sticky head and foot for the [scrollbar insets](#scrollbars). A second call does
+nothing.
 
 ```js
 import {installUiBehaviours} from '@ismailnakkar/ui-behaviours';
@@ -430,8 +431,8 @@ A Sass stylesheet can load it as a module and extend the class onto its own sele
 }
 ```
 
-Custom properties theme it: the first three set on `:root` for every bar or on a box for its own, the insets on the
-box only (they don't inherit):
+Custom properties theme it: the first three set on `:root` for every bar or on a box for its own, the insets on the box
+only (each `.scrollbar` box starts at `0px`):
 
 | Property | Default | Is |
 |---|---|---|
@@ -443,9 +444,10 @@ box only (they don't inherit):
 
 A table that scrolls inside its box with a sticky head (and foot) keeps the bar beside its rows: `installUiBehaviours()`
 sets the two insets on the box to the head's and foot's heights, and keeps them as those change (a font loading, a zoom,
-a label wrapping). It finds them by their styles, a head (or its cells) stuck by its `top` or a foot by its `bottom`, in a
-table whose nearest clipping ancestor scrolls, so a box that extends `.scrollbar` in Sass qualifies as well; it reads
-the page as it loads, so a table added later keeps the full-height bar. Chrome, Edge and Safari honour the insets; Firefox's thin bar runs the
+a label wrapping). It finds them by their styles: a head, its first row or its first cell stuck by `top`, or a foot, its
+first row or its first cell stuck by `bottom`, in a table whose nearest scroll container (overflow `hidden`, `auto` or
+`scroll`) scrolls, so a box that extends `.scrollbar` in Sass qualifies as well. It reads the page as it loads, so a
+table added later keeps the full-height bar. Chrome, Edge and Safari honour the insets; Firefox's thin bar runs the
 box's full height, as does every bar before the script runs. Beside the head and foot the bar's column shows the track
 colour: give the box a track colour that matches them, or the column there shows the box through a transparent one.
 
@@ -696,6 +698,9 @@ them in the capture phase, as the package does.
 The listeners need a DOM, so run your app's tests in happy-dom or jsdom (Vitest: `environment: 'happy-dom'`). They sit
 on the document and outlive a test's markup: install them once per test file (`beforeAll`).
 
+jsdom has no `ResizeObserver`, which the [scrollbar insets](#scrollbars) use: stub one before installing
+(`vi.stubGlobal('ResizeObserver', class { observe() {} })`).
+
 happy-dom and jsdom cannot run Cally. For the range picker, mock it, and define a `calendar-range` of your own that
 holds `value`, `focusedDate` and `tentative`, and dispatches Cally's events, not bubbling: `change` once `value` holds
 both days, `rangestart` with the start day as a `Date` in `detail`.
@@ -724,12 +729,17 @@ Run this package's suite with `npm test`: oxlint, then Vitest.
 
 ### From 0.9
 
-`installUiBehaviours()` now sets `--scrollbar-track-inset-top` and `--scrollbar-track-inset-bottom` itself, on the box of
-each table whose head or foot sticks, from their measured heights: delete the heights your stylesheet set. Its inline
-values win over a stylesheet's.
+0.10.0 was tagged but never published: go straight to 0.10.1, which this describes.
 
-The two insets no longer inherit (`@property`, `inherits: false`): set them on the scrolling box itself, not on an
-ancestor or `:root`.
+`installUiBehaviours()` now sets `--scrollbar-track-inset-top` and `--scrollbar-track-inset-bottom` itself, inline on
+the box of each table whose head or foot sticks, from their measured heights: delete the heights your stylesheet set.
+Its inline values win over a stylesheet's.
+
+Each `.scrollbar` box starts both insets at `0px`: set any of your own on the scrolling box itself, as nothing on an
+ancestor or `:root` reaches a bar any more.
+
+jsdom has no `ResizeObserver`, which the measuring uses: a test that installs under jsdom stubs one first
+(`vi.stubGlobal('ResizeObserver', class { observe() {} })`).
 
 From 0.9.0: nothing changes for a page whose track is `transparent`, the default. With a track colour set, the bar's
 column beside a sticky head or foot shows it too, instead of the box's background (0.9.1).

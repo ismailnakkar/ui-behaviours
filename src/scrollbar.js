@@ -17,36 +17,33 @@ const NOT_SCROLLED = new Set(['visible', 'clip', '']);
 /** A computed top or bottom that pins nothing: a cell sticky by its left edge, a frozen column, is no head. */
 const NO_EDGE = new Set(['auto', '']);
 
-/** Each watched head or foot => the box whose inset it sets. */
-const boxes = new WeakMap();
-
 /** Watches the sticky head and foot of each table on the page that scrolls inside a box. */
 export function installScrollbarInsets() {
-    const observer = new ResizeObserver(setInsets);
-
     for (const table of document.querySelectorAll('table')) {
         const box = scrollingBox(table);
 
-        for (const section of box ? [table.tHead, table.tFoot] : []) {
-            if (section && isSticky(section)) {
-                boxes.set(section, box);
-                observer.observe(section);
-            }
+        if (box) {
+            watch(box, table.tHead, 'top', INSET_TOP);
+            watch(box, table.tFoot, 'bottom', INSET_BOTTOM);
         }
     }
 }
 
-function setInsets(entries) {
-    for (const {target, borderBoxSize: [size]} of entries) {
-        boxes.get(target).style.setProperty(target.localName === 'thead' ? INSET_TOP : INSET_BOTTOM, `${size.blockSize}px`);
+/** Keeps the box's inset at the head's or foot's height, when that sticks by the edge. */
+function watch(box, section, edge, inset) {
+    if (section && isSticky(section, edge)) {
+        const observer = new ResizeObserver(([{borderBoxSize: [size]}]) => {
+            box.style.setProperty(inset, `${size.blockSize}px`);
+        });
+
+        observer.observe(section);
     }
 }
 
-// The section, or its cells (a stylesheet makes either stick), pinned by the head's top or the foot's bottom.
-function isSticky(section) {
-    const edge = section.localName === 'thead' ? 'top' : 'bottom';
-
-    return [section, section.querySelector('th, td')].some((element) => {
+// The section, its first row or first cell (a stylesheet makes any of them stick), pinned by the edge. By selector, as
+// happy-dom gives a section no rows.
+function isSticky(section, edge) {
+    return [section, section.querySelector('tr'), section.querySelector('th, td')].some((element) => {
         const style = element && getComputedStyle(element);
 
         return style?.position === 'sticky' && !NO_EDGE.has(style[edge]);

@@ -1,7 +1,7 @@
 /*
  * A styled scrollbar (README, "Scrollbars"): on any box with the `scrollbar` class, a slim bar that stays drawn while
  * the box overflows, where macOS would otherwise show one only during a scroll. Every app value is a custom property;
- * the defaults sit in :where(:root), so any rule of the app's wins, and a box may set its own.
+ * the defaults sit in :where() rules, so any rule of the app's wins, and a box may set its own.
  *
  * Chromium and Safari draw the ::-webkit-scrollbar parts. Firefox gets the standard pair, and only there: Chrome 121+
  * reads scrollbar-width and scrollbar-color too, and once either is set it ignores every ::-webkit-scrollbar rule.
@@ -12,18 +12,11 @@
     --scrollbar-track-color: transparent;
 }
 
-/* A box's insets are its own (installUiBehaviours() measures them per box): a bar inside it, or beside it under a page
-   that carries them, starts at 0px. */
-@property --scrollbar-track-inset-top {
-    syntax: '<length>';
-    inherits: false;
-    initial-value: 0px;
-}
-
-@property --scrollbar-track-inset-bottom {
-    syntax: '<length>';
-    inherits: false;
-    initial-value: 0px;
+/* Each bar's insets are its own box's (installUiBehaviours() measures them per box): a bar starts at 0px, whatever an
+   ancestor or :root carries. */
+:where(.scrollbar) {
+    --scrollbar-track-inset-top: 0px;
+    --scrollbar-track-inset-bottom: 0px;
 }
 
 /* The bar's whole column takes the track colour, so beside a sticky head or foot (the insets below), where there is no
@@ -39,7 +32,8 @@
 }
 
 /* A table's sticky head and foot sit inside the scrolling box: the vertical bar's groove starts below the one and ends
-   above the other, so the bar runs beside the rows that move. Chromium and Safari only. */
+   above the other, so the bar runs beside the rows that move. Chromium and Safari only. The track reads the insets
+   from its box by inheritance: never register them with inherits: false. */
 .scrollbar::-webkit-scrollbar-track:vertical {
     margin-top: var(--scrollbar-track-inset-top);
     margin-bottom: var(--scrollbar-track-inset-bottom);

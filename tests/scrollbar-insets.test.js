@@ -1,29 +1,37 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
-/** The callback and the targets of the one ResizeObserver the behaviour makes: a case resizes a section by hand. */
+/** Each head or foot the behaviour watches => its ResizeObserver's callback: a case resizes a section by hand. */
 let observed;
 
 class FakeResizeObserver {
+    #callback;
+
     constructor(callback) {
-        observed = {callback, targets: []};
+        this.#callback = callback;
     }
 
     observe(target) {
-        observed.targets.push(target);
+        observed.set(target, this.#callback);
     }
 }
 
 function resize(selector, blockSize) {
     const target = document.querySelector(selector);
 
-    observed.callback([{target, borderBoxSize: [{blockSize, inlineSize: 600}]}]);
+    observed.get(target)([{target, borderBoxSize: [{blockSize, inlineSize: 600}]}]);
 }
 
+const watched = () => [...observed.keys()].map((target) => target.localName);
+
+/** A cell that sticks only by its left edge, with the top and bottom Chrome computes for it. */
+const FROZEN_COLUMN = 'position: sticky; top: auto; bottom: auto; left: 0';
+
+// A null foot leaves the table without one.
 function table({head = 'position: sticky; top: 0', foot = '', box = 'overflow-y: auto'} = {}) {
     return `<div class="box" style="${box}"><table>
         <thead><tr><th style="${head}">Date</th></tr></thead>
         <tbody><tr><td>Nov 1</td></tr></tbody>
-        <tfoot><tr><td style="${foot}">Total</td></tr></tfoot>
+        ${foot === null ? '' : `<tfoot><tr><td style="${foot}">Total</td></tr></tfoot>`}
     </table></div>`;
 }
 
@@ -40,6 +48,7 @@ async function install(markup) {
 beforeEach(() => {
     vi.resetModules();
     vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    observed = new Map();
 });
 
 afterEach(() => {
@@ -73,38 +82,71 @@ describe('the scrollbar insets', () => {
     it('read a head that sticks as a whole, not by its cells', async () => {
         await install(table({head: ''}).replace('<thead>', '<thead style="position: sticky; top: 0">'));
 
-        expect(observed.targets.map((target) => target.localName)).toEqual(['thead']);
+        expect(watched()).toEqual(['thead']);
+    });
+
+    it('read a head that sticks by its row', async () => {
+        await install(table({head: ''}).replace('<thead><tr>', '<thead><tr style="position: sticky; top: 0">'));
+
+        expect(watched()).toEqual(['thead']);
+    });
+
+    it('read the head of a table with no foot', async () => {
+        await install(table({foot: null}));
+        resize('thead', 40);
+
+        expect(watched()).toEqual(['thead']);
+        expect(inset('top')).toBe('40px');
     });
 
     it('leave a head and foot alone that do not stick', async () => {
         await install(table({head: ''}));
 
-        expect(observed.targets).toEqual([]);
+        expect(watched()).toEqual([]);
     });
 
     // A frozen first column sticks by its left edge: neither the head nor the foot is pinned.
     it('leave a table alone whose first column sticks', async () => {
+        await install(table({head: FROZEN_COLUMN, foot: FROZEN_COLUMN}));
+
+        expect(watched()).toEqual([]);
+    });
+
+    // Its top and bottom left unset, as happy-dom computes them (''): still not pinned.
+    it('leave a table alone whose first column sticks with no top or bottom set', async () => {
         await install(table({head: 'position: sticky; left: 0', foot: 'position: sticky; left: 0'}));
 
-        expect(observed.targets).toEqual([]);
+        expect(watched()).toEqual([]);
     });
 
     // A rounded card clips it: the head sticks to the card, which has no bar, not to the box around it.
     it('leave a table alone that a clipping box holds inside a scrolling one', async () => {
         await install(`<div style="overflow-y: auto">${table({box: 'overflow-y: hidden'})}</div>`);
 
-        expect(observed.targets).toEqual([]);
+        expect(watched()).toEqual([]);
     });
 
     // The page scrolls it: there is no box whose bar runs beside the head.
     it('leave a sticky table alone that no box scrolls', async () => {
         await install(table({box: ''}));
 
-        expect(observed.targets).toEqual([]);
+        expect(watched()).toEqual([]);
     });
 
     it('set the nearest scrolling box, the one the head sticks to', async () => {
-        await install(`<div style="overflow-y: scroll">${table()}</div>`);
+        await install(`<div style="overflow-y: auto">${table({box: 'overflow-y: scroll'})}</div>`);
+        resize('thead', 40);
+
+        expect(inset('top')).toBe('40px');
+    });
+
+    // A plain wrapper computes visible in a browser and nothing in happy-dom: one of each.
+    it('set the scrolling box through wrappers that do not scroll', async () => {
+        const wrapped = table()
+            .replace('<table>', '<div><div style="overflow-y: visible"><table>')
+            .replace('</table>', '</table></div></div>');
+
+        await install(wrapped);
         resize('thead', 40);
 
         expect(inset('top')).toBe('40px');
