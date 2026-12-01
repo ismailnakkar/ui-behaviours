@@ -133,6 +133,23 @@ describe('the scrollbar insets', () => {
         expect(watched()).toEqual([]);
     });
 
+    // The head sticks to the table itself: the box around it has nothing to keep clear of.
+    it.each([
+        'display: block; overflow-y: auto',
+        'overflow-y: hidden',
+    ])('leave a table alone that is itself %s', async (style) => {
+        await install(table({foot: 'position: sticky; bottom: 0'}).replace('<table>', `<table style="${style}">`));
+
+        expect(watched()).toEqual([]);
+    });
+
+    it('read a table that states an overflow which scrolls nothing', async () => {
+        await install(table().replace('<table>', '<table style="overflow-y: visible">'));
+        resize('thead', 40);
+
+        expect(inset('top')).toBe('40px');
+    });
+
     it('set the nearest scrolling box, the one the head sticks to', async () => {
         await install(`<div style="overflow-y: auto">${table({box: 'overflow-y: scroll'})}</div>`);
         resize('thead', 40);

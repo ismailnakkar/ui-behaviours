@@ -50,13 +50,14 @@ function isSticky(section, edge) {
     });
 }
 
-// The box the head sticks to, the nearest that clips or scrolls, when it scrolls: an overflow: hidden one has no bar.
+// The box the head sticks to, the nearest that clips or scrolls, when it scrolls: an overflow: hidden one has no bar. A
+// table that clips or scrolls (display: block; overflow: auto on a narrow screen) is that box itself: none around it.
 function scrollingBox(table) {
-    for (let box = table.parentElement; box; box = box.parentElement) {
+    for (let box = table; box; box = box.parentElement) {
         const overflow = getComputedStyle(box).overflowY;
 
         if (!NOT_SCROLLED.has(overflow)) {
-            return SCROLLING.has(overflow) ? box : null;
+            return box !== table && SCROLLING.has(overflow) ? box : null;
         }
     }
 

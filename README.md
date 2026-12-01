@@ -150,6 +150,12 @@ the page cancelled opens nothing, and an open dialog stays open.
 <a href="/links/create" data-show-modal="shorten-dialog">Shorten a link</a>
 ```
 
+The press that opens the dialog never also sends a form in it. For half a second after the opening, a submit from the
+dialog (of a form in it, or by a button in it that names a form elsewhere with `form="id"`) is ignored, so a double
+click or two quick Enters send nothing, however busy the page: it does not count as sent for `data-submit-once`,
+`data-confirm` does not ask, and no listener of the form's own sees it. An Enter still held from that press does nothing
+in the dialog until it is let go. A `method="dialog"` form is left alone, as is a dialog opened any other way.
+
 ### `data-close-modal`
 
 On a button inside a dialog: a click closes that dialog, and the native `close` event fires. On a submit button it
@@ -446,10 +452,13 @@ A table that scrolls inside its box with a sticky head (and foot) keeps the bar 
 sets the two insets on the box to the head's and foot's heights, and keeps them as those change (a font loading, a zoom,
 a label wrapping). It finds them by their styles: a head, its first row or its first cell stuck by `top`, or a foot, its
 first row or its first cell stuck by `bottom`, in a table whose nearest scroll container (overflow `hidden`, `auto` or
-`scroll`) scrolls, so a box that extends `.scrollbar` in Sass qualifies as well. It reads the page as it loads, so a
-table added later keeps the full-height bar. Chrome, Edge and Safari honour the insets; Firefox's thin bar runs the
-box's full height, as does every bar before the script runs. Beside the head and foot the bar's column shows the track
-colour: give the box a track colour that matches them, or the column there shows the box through a transparent one.
+`scroll`) scrolls, so a box that extends `.scrollbar` in Sass qualifies as well. A table that is itself that container
+(`display: block; overflow: auto` on a narrow screen) sets none: its head sticks to the table, not to a box around it.
+The script reads the page as it loads, so a table added later keeps the full-height bar, and one that becomes its own
+container at a breakpoint, or stops being it, keeps what it loaded with. Chrome, Edge and Safari honour the insets;
+Firefox's thin bar runs the box's full height, as does every bar before the script runs. Beside the head and foot the
+bar's column shows the track colour: give the box a track colour that matches them, or the column there shows the box
+through a transparent one.
 
 Set no `scrollbar-width` or `scrollbar-color` of your own on the box: Chrome 121+ draws its plain bar once either is
 set, and ignores the stylesheet's.
@@ -719,6 +728,10 @@ A dismissed banner hides once its 150ms fade ends: wait for it (`vi.waitFor`), o
 `(prefers-reduced-motion: reduce)` so it hides at once. A test of a script that calls `post()` stubs `fetch`
 (`vi.stubGlobal('fetch', …)`).
 
+A test that opens a dialog by its [`data-show-modal`](#data-show-modalid) button and then sends a form in it waits half
+a second between the two, in a browser test as well, or moves the clock (`vi.useFakeTimers()` before it opens the
+dialog, then `vi.advanceTimersByTime(500)`).
+
 A stepper needs nothing more: happy-dom and jsdom check `required` fields and send a form with `requestSubmit()`. To
 test one opening on load, put its markup in place before installing, in a test file of its own or after
 `vi.resetModules()` with a fresh `import()`.
@@ -726,6 +739,12 @@ test one opening on load, put its markup in place before installing, in a test f
 Run this package's suite with `npm test`: oxlint, then Vitest.
 
 ## Upgrading
+
+### From 0.10.1
+
+[`data-show-modal`](#data-show-modalid) now keeps the press that opens a dialog from also sending a form in it: a script
+of your own that did this can go, with its markup. A test that opens a dialog by its button and sends its form at once
+waits half a second first.
 
 ### From 0.9
 

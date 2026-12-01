@@ -1,4 +1,5 @@
 import {closestTo, isCheckbox, isRadio, moveFocusTo, once} from './helpers.js';
+import {installOpeningPress, openByPress} from './opening-press.js';
 import {installScrollbarInsets} from './scrollbar.js';
 import {installSteps} from './steps.js';
 
@@ -27,6 +28,7 @@ const copyTimers = new WeakMap();
 let pressedBackdrop = null;
 
 export const installUiBehaviours = once(() => {
+    installOpeningPress();
     document.addEventListener('submit', confirmSubmit);
     // After the confirm: a refused submit was never sent.
     document.addEventListener('submit', submitOnce);
@@ -304,7 +306,7 @@ function showModal(event) {
     event.preventDefault();
 
     if (!dialog.open) {
-        dialog.showModal();
+        openByPress(dialog);
     }
 }
 
