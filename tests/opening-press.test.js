@@ -112,6 +112,57 @@ describe('the press that opens a dialog', () => {
         expect(sent).toEqual(['inside']);
     });
 
+    // The page hangs while the button is down: the press was handled at once, its release long after.
+    it.each([
+        ['pointerdown', PointerEvent],
+        ['keydown', KeyboardEvent],
+    ])('sends nothing on a page busy between a %s and its click', (type, PressEvent) => {
+        const send = document.querySelector('#send');
+
+        click('#opener');
+        vi.advanceTimersByTime(DOUBLE_CLICK_MS);
+        send.dispatchEvent(new PressEvent(type, {bubbles: true}));
+        vi.advanceTimersByTime(OPENING_MS * 2);
+        click('#send');
+
+        expect(sent).toEqual([]);
+
+        vi.advanceTimersByTime(1);
+        send.dispatchEvent(new PressEvent(type, {bubbles: true}));
+        click('#send');
+
+        expect(sent).toEqual(['inside']);
+    });
+
+    // The opening press ends late, after the second one started.
+    it('sends nothing when its own end is handled after the second press started', () => {
+        const send = document.querySelector('#send');
+
+        click('#opener');
+        send.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}));
+        vi.advanceTimersByTime(OPENING_MS * 2);
+        click('#send');
+
+        expect(sent).toEqual([]);
+    });
+
+    it.each([
+        ['pointerdown', 'click', PointerEvent],
+        ['pointerdown', 'pointercancel', PointerEvent],
+        ['keydown', 'keyup', KeyboardEvent],
+    ])('leaves a script to send half a second later, after a %s in it that ended by a %s', (start, end, PressEvent) => {
+        const note = document.querySelector('[name="note"]');
+
+        click('#opener');
+        vi.advanceTimersByTime(DOUBLE_CLICK_MS);
+        note.dispatchEvent(new PressEvent(start, {bubbles: true}));
+        note.dispatchEvent(new Event(end, {bubbles: true}));
+        vi.advanceTimersByTime(OPENING_MS);
+        document.querySelector('#inside').requestSubmit();
+
+        expect(sent).toEqual(['inside']);
+    });
+
     it('leaves a script to send half a second later, however long its own click waited for the page', () => {
         const press = new PointerEvent('pointerdown', {bubbles: true});
         vi.advanceTimersByTime(OPENING_MS * 10);
