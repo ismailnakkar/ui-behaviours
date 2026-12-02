@@ -9,7 +9,8 @@ one.
 
 A date range picker over [Cally](https://wicky.nillia.ms/cally/) has its own entry, so pages without one never load the
 calendar, and an optional stylesheet themed by custom properties. A second optional stylesheet draws
-[scrollbars](#scrollbars) that stay in sight. Nothing else ships styles, and nothing ships wording: the app styles the
+[scrollbars](#scrollbars) that stay in sight, and a third a [busy spinner](#busy-spinner) on waiting buttons. Nothing
+else ships styles, and nothing ships wording: the app styles the
 states the package sets, and every word comes from the app's markup.
 
 ## Install
@@ -42,7 +43,7 @@ Then mark up the page:
 | [`data-copy-value`](#data-copyid) | the copied element | the text to copy instead of what it shows |
 | [`data-copy-status="id"`](#data-copy-statusid) | a copy button | says the result in the live region with that id |
 | [`data-confirm="question"`](#data-confirmquestion) | a form or a submit button | asks before submitting |
-| [`data-submit-once`](#data-submit-once) | a form | refuses a second submit |
+| [`data-submit-once`](#data-submit-once) | a form | refuses a second submit and marks the pressed button busy |
 | [`data-submit-on-change`](#data-submit-on-change) | a select, a checkbox or a radio in a form | submits the form when it changes |
 | [`data-show-modal="id"`](#data-show-modalid) | a button or a link | opens the dialog with that id as a modal |
 | [`data-close-modal`](#data-close-modal) | a button in a dialog | closes that dialog |
@@ -113,11 +114,12 @@ form's. A submit the page already cancelled asks nothing.
 
 ### `data-submit-once`
 
-On a form: the first submit goes and marks the form `data-submitting`; every later one is refused, so a double click on
-a payment button pays once. The buttons stay enabled, as a disabled submitter would drop its `name` and `value`; style
-the mark to show the wait. A submit refused by `data-confirm`, or cancelled by a listener on the form, was never sent
-and leaves no mark. A page restored from the back-forward cache (Back from a provider's page) drops the mark, so its
-forms send again.
+On a form: the first submit goes and marks the form `data-submitting` and the pressed button `aria-busy="true"`, which
+the [busy spinner](#busy-spinner) draws as a turning ring; every later submit is refused, so a double click on a payment
+button pays once. The buttons stay enabled, as a disabled submitter would drop its `name` and `value`. A script's
+`requestSubmit()` with no button marks only the form. A submit refused by `data-confirm`, or cancelled by a listener on
+the form, was never sent and leaves no mark. A page restored from the back-forward cache (Back from a provider's page)
+drops both marks, so its forms send again.
 
 ```html
 <form method="POST" action="/subscription" data-submit-once>
@@ -463,6 +465,40 @@ through a transparent one.
 Set no `scrollbar-width` or `scrollbar-color` of your own on the box: Chrome 121+ draws its plain bar once either is
 set, and ignores the stylesheet's.
 
+## Busy spinner
+
+The spinner stylesheet draws a ring that turns beside the label of any button marked `aria-busy="true"`, in the button's
+text colour, so it reads on a pale button and a filled one alike. [`data-submit-once`](#data-submit-once) marks the
+pressed button; mark any other wait the same way (a countdown, a widget still loading) and remove the mark when it ends.
+Screen readers hear the button as busy. Import it once, from the page's script or the app's CSS:
+
+```js
+import '@ismailnakkar/ui-behaviours/spinner.css';
+```
+
+```css
+@import '@ismailnakkar/ui-behaviours/spinner.css' layer(components);
+```
+
+```html
+<button type="submit" disabled aria-busy="true">Please wait</button>
+```
+
+The ring is the button's `::before`: `1.1em` wide, `--spinner-gap` (default `0.5em`) before the label, one turn every
+`0.8s`, and every `1.6s`
+under `prefers-reduced-motion` (slower, never still, as a ring that stops reads as a page that froze). The button part of
+the selector sits in `:where()`, so any rule of the app's wins; a button that draws its own `::before` sets
+`content: none` there while busy, or keeps its icon out of `::before`. A flex button with a `gap` of its own sets
+`--spinner-gap: 0`, or the ring sits that gap plus `0.5em` from the label:
+
+```css
+.btn {
+    display: inline-flex;
+    gap: 8px;
+    --spinner-gap: 0;
+}
+```
+
 ## Range picker
 
 A date range for a GET form: a button opens a native popover with the app's preset ranges beside a Cally
@@ -739,6 +775,13 @@ test one opening on load, put its markup in place before installing, in a test f
 Run this package's suite with `npm test`: oxlint, then Vitest.
 
 ## Upgrading
+
+### From 0.10
+
+- Nothing breaks. `data-submit-once` now also marks the pressed button `aria-busy="true"` while its form sends, so a
+  rule of the app's on `[aria-busy]` (a fade, a cursor) now applies to it too: check those. Import the new
+  [busy spinner](#busy-spinner) stylesheet for the ring, and drop the app's own `[data-submitting]` button styles.
+  Require `^0.11.0`.
 
 ### From 0.10.1
 

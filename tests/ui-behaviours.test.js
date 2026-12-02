@@ -131,6 +131,44 @@ describe('data-submit-once', () => {
         expect(submit(button)).toBe(false);
     });
 
+    it('marks the pressed button busy while the form sends, and only that one', () => {
+        document.body.innerHTML = '<form data-submit-once><button>Pay by card</button><button>Pay with balance</button></form>';
+        const [card, balance] = document.querySelectorAll('button');
+
+        submit(balance);
+
+        expect(balance.getAttribute('aria-busy')).toBe('true');
+        expect(card.hasAttribute('aria-busy')).toBe(false);
+    });
+
+    it('marks no button when a script submits without one', () => {
+        document.body.innerHTML = '<form data-submit-once><button>Pay</button></form>';
+
+        submit(null);
+
+        expect(document.querySelector('[aria-busy]')).toBe(null);
+    });
+
+    it('leaves the button idle when the confirm refuses the submit', () => {
+        document.body.innerHTML = '<form data-submit-once data-confirm="Cancel your plan?"><button>Cancel</button></form>';
+        vi.stubGlobal('confirm', () => false);
+
+        submit(document.querySelector('button'));
+
+        expect(document.querySelector('button').hasAttribute('aria-busy')).toBe(false);
+    });
+
+    it('clears the busy mark with data-submitting on a back-forward-cache return', () => {
+        document.body.innerHTML = '<form id="pay" data-submit-once></form><button form="pay">Pay</button>';
+        const button = document.querySelector('button');
+        submit(button);
+
+        showPage({persisted: true});
+
+        expect(button.hasAttribute('aria-busy')).toBe(false);
+        expect(document.querySelector('form').hasAttribute('data-submitting')).toBe(false);
+    });
+
     it('lets a form without the attribute submit again', () => {
         document.body.innerHTML = '<form><button>Search</button></form>';
         const button = document.querySelector('button');

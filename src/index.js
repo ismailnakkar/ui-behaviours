@@ -8,6 +8,11 @@ const COPY_FLASH_MS = 1500;
 const COPIED = 'data-copied';
 const COPY_FAILED = 'data-copy-failed';
 const SUBMITTING = 'data-submitting';
+/** spinner.css draws its ring on a button with this set to "true"; screen readers hear the button as busy. */
+const BUSY = 'aria-busy';
+
+/** Each sending form's pressed button, marked busy: it may sit outside the form (form="id"). */
+const pressedButtons = new WeakMap();
 
 /** closedby's light-dismiss value, polyfilled where the browser lacks it. */
 const CLOSED_BY_ANY = 'any';
@@ -119,6 +124,15 @@ function submitOnce(event) {
         event.preventDefault();
     } else {
         form.setAttribute(SUBMITTING, '');
+        markBusy(form, event.submitter);
+    }
+}
+
+// A script's requestSubmit() with no button marks only the form.
+function markBusy(form, button) {
+    if (button) {
+        button.setAttribute(BUSY, 'true');
+        pressedButtons.set(form, button);
     }
 }
 
@@ -127,6 +141,8 @@ function releaseSubmitted({persisted}) {
     if (persisted) {
         for (const form of document.querySelectorAll(`form[${SUBMITTING}]`)) {
             form.removeAttribute(SUBMITTING);
+            pressedButtons.get(form)?.removeAttribute(BUSY);
+            pressedButtons.delete(form);
         }
     }
 }
