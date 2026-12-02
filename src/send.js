@@ -80,7 +80,8 @@ function holdButtons(form, pressed) {
     const working = pressed ?? buttons[0];
 
     for (const button of buttons) {
-        if (!button.disabled || isHeld(button)) {
+        // :disabled, not .disabled: a disabled fieldset disables the button without setting it.
+        if (!button.matches(':disabled') || isHeld(button)) {
             hold(button, SENDING, {busy: button === working});
         }
     }
@@ -105,6 +106,8 @@ function letGo(form) {
     }
 }
 
+// By form owner, not form.elements, which leaves image buttons out; form="…" ones outside the form count too.
 function submitButtons(form) {
-    return [...form.elements].filter((element) => element.type === 'submit' || element.type === 'image');
+    return [...form.ownerDocument.querySelectorAll('button, input')]
+        .filter((element) => element.form === form && (element.type === 'submit' || element.type === 'image'));
 }

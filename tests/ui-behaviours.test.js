@@ -276,6 +276,35 @@ describe('the send hold', () => {
         expect(button.disabled).toBe(false);
     });
 
+    // A browser leaves image buttons out of form.elements (happy-dom keeps them): the test takes them out as a browser does.
+    it('holds an image submit button, which form.elements leaves out', () => {
+        vi.useFakeTimers();
+        document.body.innerHTML = '<form method="post"><button>Pay</button><input type="image" src="go.png" alt="Go"></form>';
+        const form = document.querySelector('form');
+        Object.defineProperty(form, 'elements', {value: [...form.elements].filter((element) => element.type !== 'image')});
+
+        submit(document.querySelector('button'));
+        vi.runAllTimers();
+
+        expect(document.querySelector('input').disabled).toBe(true);
+    });
+
+    // Disabled by its fieldset, the page's: never held, so never opened by the send's let-go. happy-dom does not apply a
+    // disabled fieldset to :disabled; the test makes the button match as a browser does.
+    it('leaves a button its fieldset disables to the page', () => {
+        vi.useFakeTimers();
+        document.body.innerHTML = '<form method="post"><button>Save</button><fieldset disabled><button>Pay</button></fieldset></form>';
+        const [save, pay] = document.querySelectorAll('button');
+        const matches = pay.matches.bind(pay);
+        pay.matches = (selector) => selector === ':disabled' || matches(selector);
+
+        submit(save);
+        vi.runAllTimers();
+
+        expect(save.disabled).toBe(true);
+        expect(pay.hasAttribute('data-held-by')).toBe(false);
+    });
+
     // requestSubmit() with no button (data-submit-on-change, a script): the form's first button shows the work.
     it('rings the form\'s first submit button on a send with no submitter', () => {
         vi.useFakeTimers();

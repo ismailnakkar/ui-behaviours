@@ -853,6 +853,13 @@ A test that opens a dialog by its [`data-show-modal`](#data-show-modalid) button
 a second between the two, in a browser test as well, or moves the clock (`vi.useFakeTimers()` before it opens the
 dialog, then `vi.advanceTimersByTime(500)`).
 
+The send hold holds a form's buttons one task after the submit, and lets a `data-submit-keeps-page` send go 5 seconds
+later: with fake timers, send the form (`requestSubmit(button)`, or dispatch a bubbling `SubmitEvent` with its
+`submitter`), then `await vi.advanceTimersByTimeAsync(0)` before checking the buttons, and `(5000)` for the let-go.
+Check `disabled` and the reasons in `data-held-by` and `data-busy-by` (`aria-busy="true"` on the pressed one), not a
+style. happy-dom keeps image buttons in `form.elements` and does not apply a disabled `<fieldset>` to `:disabled`, as a
+browser would; the package does not rely on either.
+
 A stepper needs nothing more: happy-dom and jsdom check `required` fields and send a form with `requestSubmit()`. To
 test one opening on load, put its markup in place before installing, in a test file of its own or after
 `vi.resetModules()` with a fresh `import()`.
@@ -895,12 +902,9 @@ Run this package's suite with `npm test`: oxlint, then Vitest.
   rule of the app's on `[aria-busy]` (a fade, a cursor) now applies to it too: check those. Import the new
   [busy spinner](#busy-spinner) stylesheet for the ring, and drop the app's own `[data-submitting]` button styles.
   Require `^0.11.0`.
-
-### From 0.10.1
-
-[`data-show-modal`](#data-show-modalid) now keeps the press that opens a dialog from also sending a form in it: a script
-of your own that did this can go, with its markup. A test that opens a dialog by its button and sends its form at once
-waits half a second first.
+- From 0.10.1 or older: [`data-show-modal`](#data-show-modalid) now keeps the press that opens a dialog from also
+  sending a form in it: a script of your own that did this can go, with its markup. A test that opens a dialog by its
+  button and sends its form at once waits half a second first.
 
 ### From 0.9
 
@@ -929,9 +933,7 @@ Nothing changes for a page on 0.8. The scrollbar stylesheet reads two new proper
 Nothing changes for a page on 0.7. The new [scrollbar stylesheet](#scrollbars) is opt-in: a page that never imports it
 looks the same.
 
-### From 0.7.0
-
-Nothing changes for a page on 0.7.0. `<main>` and a stepper's headings no longer need `tabindex="-1"` in the markup
+From 0.7.0: nothing changes either. `<main>` and a stepper's headings no longer need `tabindex="-1"` in the markup
 for the package to focus them: it sets one where there is none. A page may delete its own; leaving it changes nothing.
 
 ### From 0.6
