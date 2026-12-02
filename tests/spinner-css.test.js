@@ -33,6 +33,12 @@ describe('spinner.css', () => {
         expect(read('README.md')).toContain('--spinner-gap');
     });
 
+    // A ring taller than a tight line (line-height: 1) would stretch the button while it waits.
+    it('never grows the line it sits on, centred on the text', () => {
+        expect(ring()).toMatch(/margin-block: -1em;/);
+        expect(ring()).toMatch(/vertical-align: middle;/);
+    });
+
     it('has an Upgrading line for 0.11', () => {
         expect(read('README.md')).toMatch(/### From 0\.10\n/);
     });

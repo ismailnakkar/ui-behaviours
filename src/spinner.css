@@ -13,7 +13,10 @@
     width: 1.1em;
     height: 1.1em;
     margin-inline-end: var(--spinner-gap, 0.5em);
-    vertical-align: -0.15em;
+    /* Taller than a tight line (line-height: 1): the negative margins keep it out of the line's height, so the button
+       never grows while it waits, and middle centres it on the text. */
+    margin-block: -1em;
+    vertical-align: middle;
     border: 2.5px solid color-mix(in srgb, currentColor 25%, transparent);
     border-top-color: currentColor;
     border-radius: 50%;
