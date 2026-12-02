@@ -127,7 +127,12 @@ function submit(stepper) {
         return;
     }
 
-    stepper.querySelector(STEP)?.closest('form')?.requestSubmit();
+    const form = stepper.querySelector(STEP)?.closest('form');
+    const button = stepper.querySelector(SUBMIT);
+
+    // Its own submit button (type="submit" form="…" when it sits outside the form) as the submitter, so the send's
+    // hold rings on it.
+    form?.requestSubmit(button?.type === 'submit' && button.form === form ? button : undefined);
 }
 
 // To the new step's heading, so a screen reader starts where the step does.

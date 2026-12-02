@@ -1,4 +1,5 @@
 import {closestTo, isCheckbox, isRadio, moveFocusTo, once} from './helpers.js';
+import {hold, isHeld, release} from './hold.js';
 import {installOpeningPress, openByPress} from './opening-press.js';
 import {installScrollbarInsets} from './scrollbar.js';
 import {installSteps} from './steps.js';
@@ -9,10 +10,9 @@ const COPIED = 'data-copied';
 const COPY_FAILED = 'data-copy-failed';
 const SUBMITTING = 'data-submitting';
 /** spinner.css draws its ring on a button with this set to "true"; screen readers hear the button as busy. */
-const BUSY = 'aria-busy';
-
-/** Each sending form's pressed button, marked busy: it may sit outside the form (form="id"). */
-const pressedButtons = new WeakMap();
+// The reason a form's send holds its buttons by (hold.js), and the mark that opts a form out.
+const SENDING = 'sending';
+const NO_HOLD = 'data-no-submit-hold';
 
 /** closedby's light-dismiss value, polyfilled where the browser lacks it. */
 const CLOSED_BY_ANY = 'any';
@@ -37,6 +37,8 @@ export const installUiBehaviours = once(() => {
     document.addEventListener('submit', confirmSubmit);
     // After the confirm: a refused submit was never sent.
     document.addEventListener('submit', submitOnce);
+    // Capture: seen before any page listener cancels the press.
+    document.addEventListener('click', notePress, {capture: true});
     window.addEventListener('pageshow', releaseSubmitted);
     document.addEventListener('change', checkAll);
     document.addEventListener('change', showOnChange);
@@ -58,6 +60,8 @@ export const installUiBehaviours = once(() => {
     openOnLoad();
     installScrollbarInsets();
 });
+
+export {hold, isHeld, release} from './hold.js';
 
 export async function copyText(text) {
     try {
@@ -112,27 +116,60 @@ function confirmSubmit(event) {
     }
 }
 
-// Refuses the submit rather than disabling the buttons: a disabled submitter drops its name and value.
+// Every form: refuses a second submit, and holds the form's submit buttons (the pressed one with the ring) one task
+// later: the browser builds the form data after the submit event, and a submitter disabled in it would drop its name
+// and value. A form whose answer keeps the page (data-no-submit-hold, or another tab) is left alone, and so is a
+// submit a later listener cancelled to send it itself, which the task-later check finds.
 function submitOnce(event) {
     const form = event.target;
 
-    if (event.defaultPrevented || !(form instanceof HTMLFormElement) || !form.hasAttribute('data-submit-once')) {
+    if (event.defaultPrevented || !(form instanceof HTMLFormElement) || keepsPage(form, event.submitter)) {
         return;
     }
 
-    if (form.hasAttribute(SUBMITTING)) {
+    // A GET form only loads a page: a newer search replaces the one loading, as the browser has it.
+    if (form.hasAttribute(SUBMITTING) && method(form, event.submitter) !== 'get') {
         event.preventDefault();
-    } else {
-        form.setAttribute(SUBMITTING, '');
-        markBusy(form, event.submitter);
+
+        return;
     }
+
+    form.setAttribute(SUBMITTING, '');
+    setTimeout(() => {
+        if (event.defaultPrevented) {
+            form.removeAttribute(SUBMITTING);
+        } else {
+            holdButtons(form, event.submitter);
+        }
+    });
 }
 
-// A script's requestSubmit() with no button marks only the form.
-function markBusy(form, button) {
-    if (button) {
-        button.setAttribute(BUSY, 'true');
-        pressedButtons.set(form, button);
+// A dialog's own form (method="dialog") only closes it, another tab leaves this one, and data-no-submit-hold marks the
+// rest (a download).
+function keepsPage(form, submitter) {
+    const target = submitter?.hasAttribute('formtarget') ? submitter.formTarget : form.target;
+
+    return form.hasAttribute(NO_HOLD) || method(form, submitter) === 'dialog' || target === '_blank'
+        || (submitter !== null && submitter === pressedToAnotherTab);
+}
+
+function method(form, submitter) {
+    return submitter?.hasAttribute('formmethod') ? submitter.formMethod : form.method;
+}
+
+// The button last pressed with Cmd, Ctrl or Shift, which Chrome answers in another tab or window: this page stays.
+let pressedToAnotherTab = null;
+
+function notePress(event) {
+    pressedToAnotherTab = event.metaKey || event.ctrlKey || event.shiftKey ? event.target : null;
+}
+
+// A button already disabled by the page (and held by no one) stays the page's: it is never held, so never opened.
+function holdButtons(form, pressed) {
+    for (const button of submitButtons(form)) {
+        if (!button.disabled || isHeld(button)) {
+            hold(button, SENDING, {busy: button === pressed});
+        }
     }
 }
 
@@ -141,13 +178,19 @@ function releaseSubmitted({persisted}) {
     if (persisted) {
         for (const form of document.querySelectorAll(`form[${SUBMITTING}]`)) {
             form.removeAttribute(SUBMITTING);
-            pressedButtons.get(form)?.removeAttribute(BUSY);
-            pressedButtons.delete(form);
+
+            for (const button of submitButtons(form)) {
+                release(button, SENDING);
+            }
         }
     }
 }
 
-// requestSubmit(), not submit(): the browser checks the fields, and data-confirm and data-submit-once apply.
+function submitButtons(form) {
+    return [...form.elements].filter((element) => element.type === 'submit' || element.type === 'image');
+}
+
+// requestSubmit(), not submit(): the browser checks the fields, and data-confirm and the send's hold apply.
 function submitOnChange({target}) {
     if (target instanceof Element && target.hasAttribute('data-submit-on-change')) {
         target.form?.requestSubmit();

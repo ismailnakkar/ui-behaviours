@@ -1,4 +1,4 @@
-import {afterEach, beforeAll, beforeEach, describe, expect, it} from 'vitest';
+import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {installUiBehaviours} from '../src/index.js';
 import {$, buttons, enrolment, marks, progress, shown} from './steps-fixtures.js';
 
@@ -107,6 +107,28 @@ describe('data-steps', () => {
         click('[data-step-next]');
         click('[data-step-submit]');
         expect(submitted).toBe(1);
+    });
+
+    it('submits with its submit button as the submitter, so the button gets the ring', async () => {
+        vi.useFakeTimers();
+        document.body.innerHTML = enrolment().replace(
+            '<button type="button" data-step-submit hidden>',
+            '<button type="submit" form="two-factor-enable" data-step-submit hidden>',
+        );
+        const submitters = [];
+        $('form').addEventListener('submit', (event) => {
+            submitters.push(event.submitter);
+            event.preventDefault();
+        });
+
+        click('[data-step-next]');
+        type('#email_code', '123456');
+        click('[data-step-next]');
+        type('#code', '654321');
+        click('[data-step-submit]');
+
+        expect(submitters).toEqual([$('[data-step-submit]')]);
+        vi.useRealTimers();
     });
 
     it('moves on with Enter in a field, and submits from the last step', () => {

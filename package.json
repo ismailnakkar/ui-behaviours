@@ -1,6 +1,6 @@
 {
     "name": "@ismailnakkar/ui-behaviours",
-    "version": "0.11.1",
+    "version": "0.12.0",
     "description": "Page behaviours from plain HTML attributes (copy with a spoken result, confirm, submit once or on a change, native dialogs, steps, show by a radio, checkbox or select, check all, autoselect, dismiss a banner, light-dismiss a details menu), a Laravel-ready post(), a date range picker over Cally with an optional stylesheet, an optional scrollbar stylesheet, and an optional busy spinner stylesheet.",
     "keywords": [
         "clipboard",
@@ -48,6 +48,10 @@
         "./scrollbar.css": {
             "types": "./src/scrollbar.d.css.ts",
             "default": "./src/scrollbar.css"
+        },
+        "./hold": {
+            "types": "./src/hold.d.ts",
+            "default": "./src/hold.js"
         },
         "./spinner.css": {
             "types": "./src/spinner.d.css.ts",

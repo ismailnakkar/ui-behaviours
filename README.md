@@ -43,7 +43,7 @@ Then mark up the page:
 | [`data-copy-value`](#data-copyid) | the copied element | the text to copy instead of what it shows |
 | [`data-copy-status="id"`](#data-copy-statusid) | a copy button | says the result in the live region with that id |
 | [`data-confirm="question"`](#data-confirmquestion) | a form or a submit button | asks before submitting |
-| [`data-submit-once`](#data-submit-once) | a form | refuses a second submit and marks the pressed button busy |
+| [`data-no-submit-hold`](#sending-a-form) | a form | opts it out of the send's hold: every other form refuses a second submit and holds its buttons, the pressed one busy |
 | [`data-submit-on-change`](#data-submit-on-change) | a select, a checkbox or a radio in a form | submits the form when it changes |
 | [`data-show-modal="id"`](#data-show-modalid) | a button or a link | opens the dialog with that id as a modal |
 | [`data-close-modal`](#data-close-modal) | a button in a dialog | closes that dialog |
@@ -112,26 +112,45 @@ form's. A submit the page already cancelled asks nothing.
 <button formaction="/admin/withdrawals/5/approve" data-confirm="Approve withdrawal #5?">Approve</button>
 ```
 
-### `data-submit-once`
+### Sending a form
 
-On a form: the first submit goes and marks the form `data-submitting` and the pressed button `aria-busy="true"`, which
-the [busy spinner](#busy-spinner) draws as a turning ring; every later submit is refused, so a double click on a payment
-button pays once. The buttons stay enabled, as a disabled submitter would drop its `name` and `value`. A script's
-`requestSubmit()` with no button marks only the form. A submit refused by `data-confirm`, or cancelled by a listener on
-the form, was never sent and leaves no mark. A page restored from the back-forward cache (Back from a provider's page)
-drops both marks, so its forms send again.
+Every form: the first submit goes and marks the form `data-submitting`, and every later submit of a form that does not
+use GET is refused, so a double click on a payment button pays once. A GET form (a search, a filter) only loads a page,
+so a newer submit goes and replaces the one loading. One task later, once the browser has built the form data (a submitter disabled
+during the submit event would drop its `name` and `value`), it [holds](#holding-a-button) the form's submit buttons
+(`form="…"` ones outside it too): disabled, the pressed one with the [busy spinner](#busy-spinner)'s ring. A button the
+page had already disabled is left as it was. A script's `requestSubmit()` with no button holds them all quietly. A
+page restored from the back-forward cache (Back from a provider's page) drops the mark and releases the buttons, so its
+forms send again.
+
+Left alone:
+
+- a submit refused by `data-confirm`, or cancelled by a listener on the form, or by any later listener (a page script
+  that sends the form itself with `post()`: the task-later check sees the cancel and lets go; that script holds its
+  button with [`hold()`](#holding-a-button) while it waits);
+- a dialog's own form (`method="dialog"`, or `formmethod` on the button), which only closes it;
+- a send that opens another tab (`target="_blank"` on the form or `formtarget` on the button), or a press with Cmd, Ctrl
+  or Shift, which Chrome answers in another tab or window;
+- a form marked `data-no-submit-hold`: its answer keeps the page (a file download), which would leave the buttons held
+  for good, or a script of its own holds them (the visit ladder marks its form).
 
 ```html
-<form method="POST" action="/subscription" data-submit-once>
+<form method="POST" action="/subscription">
     <button name="gateway" value="stripe">Pay by card</button>
     <button name="gateway" value="balance">Pay with balance</button>
 </form>
+
+<form method="POST" action="/files/42/download" data-no-submit-hold>
+    <button>Download</button>
+</form>
 ```
+
+`data-submit-once`, which opted a form in before 0.12, is still accepted and changes nothing.
 
 ### `data-submit-on-change`
 
 On a select, a checkbox or a radio in a form: a change submits the form with `requestSubmit()`, as its submit button
-would, so the browser checks the fields and `data-confirm` and `data-submit-once` apply. A field in no form sends
+would, so the browser checks the fields and `data-confirm` and the [send's hold](#sending-a-form) apply. A field in no form sends
 nothing. Mark only choices whose result the label makes plain, such as a sort or a filter.
 
 ```html
@@ -154,7 +173,7 @@ the page cancelled opens nothing, and an open dialog stays open.
 
 The press that opens the dialog never also sends a form in it. For half a second after the opening, a submit from the
 dialog (of a form in it, or by a button in it that names a form elsewhere with `form="id"`) is ignored, so a double
-click or two quick Enters send nothing, however busy the page: it does not count as sent for `data-submit-once`,
+click or two quick Enters send nothing, however busy the page: it does not count as sent for the [send's hold](#sending-a-form),
 `data-confirm` does not ask, and no listener of the form's own sees it. An Enter still held from that press does nothing
 in the dialog until it is let go. A `method="dialog"` form is left alone, as is a dialog opened any other way.
 
@@ -234,7 +253,7 @@ by one form.
   composes is left alone.
 - **`data-step-back`** shows the step before.
 - **`data-step-submit`**: checks every step's fields; one left empty shows its step and the browser's message, else the
-  form is sent (`requestSubmit()`, so `data-confirm` and `data-submit-once` apply).
+  form is sent (`requestSubmit()`, so `data-confirm` and the [send's hold](#sending-a-form) apply).
 - **`data-step-mark`**, a progress mark, one per step in the same order: gets `data-step-state="done"` behind the step
   showing and `"current"` for it; the marks ahead have none.
 - **`data-step-progress="…"`**: the stepper writes this wording as the element's text, with `:step` as the showing
@@ -468,9 +487,8 @@ set, and ignores the stylesheet's.
 ## Busy spinner
 
 The spinner stylesheet draws a ring that turns beside the label of any button marked `aria-busy="true"`, in the button's
-text colour, so it reads on a pale button and a filled one alike. [`data-submit-once`](#data-submit-once) marks the
-pressed button; mark any other wait the same way (a countdown, a widget still loading) and remove the mark when it ends.
-Screen readers hear the button as busy. Import it once, from the page's script or the app's CSS:
+text colour, so it reads on a pale button and a filled one alike. A [hold](#holding-a-button) writes the mark; a page
+may print it on a button that waits from its first paint. Screen readers hear the button as busy. Import it once, from the page's script or the app's CSS:
 
 ```js
 import '@ismailnakkar/ui-behaviours/spinner.css';
@@ -498,6 +516,37 @@ the selector sits in `:where()`, so any rule of the app's wins; a button that dr
     --spinner-gap: 0;
 }
 ```
+
+### Holding a button
+
+Every wait on a button goes through one pair of calls, so two waiters on one button (a countdown and a captcha, a
+form's send and a page script) never undo each other: the button opens when the last of them lets go.
+
+```js
+import {hold, release} from '@ismailnakkar/ui-behaviours/hold';
+
+hold(button, 'request');            // disabled, with the ring
+try {
+    await post(form.action, new FormData(form));
+} finally {
+    release(button, 'request');     // open again, unless another reason still holds it
+}
+```
+
+`hold(button, reason, {busy})` holds it for `reason`: disabled, and with the ring while `busy` (the default `true`); pass
+`busy: false` for a wait on the visitor (a captcha asking for a tick), which disables it without the ring. Holding again
+for the same reason moves it between the two. `release(button, reason)` lets that reason go; a reason that does not hold
+the button changes nothing, so a button the page disabled stays disabled. A button that had focus when held gets it
+back once it opens (a browser drops focus from a disabled button), unless the visitor moved it meanwhile. A held
+button gets `autocomplete="off"`, so Firefox does not bring its disabled state back on a reload or a Back without the
+cache.
+`isHeld(button)` says whether any reason holds it.
+
+The reasons live on the button, `data-held-by` (all of them: the button is `disabled` while one is there) and
+`data-busy-by` (the working ones: `aria-busy="true"` while one is), space-separated, so a script that cannot import the
+package writes the same two attributes by the same rules, and a page may print them. The look of a held button is the
+app's own `:disabled` style, with the ring on top while it is busy: give every button that can wait a visible disabled
+style.
 
 ## Range picker
 
@@ -699,6 +748,7 @@ stylesheet does.
 |---|---|
 | `installUiBehaviours()` | listens on the document for every behaviour above, opens the `data-open-on-load` dialogs, shows each stepper at the step it opens at and keeps each scrolling table's [scrollbar insets](#scrollbars); later calls do nothing |
 | `copyText(text)` | the copy buttons' clipboard write: resolves to `true` when the clipboard took the text, `false` where `navigator.clipboard` is absent (plain http) or refuses |
+| `hold(button, reason, {busy})`, `release(button, reason)`, `isHeld(button)` | [hold a button](#holding-a-button) while something it waits for is pending; also from `@ismailnakkar/ui-behaviours/hold`, which installs nothing |
 | `post(url, body)` | `fetch()`es a `FormData` or `URLSearchParams` body to `url` as a POST that Laravel answers as an AJAX request; resolves to the `Response` |
 | `installRangePicker()`, from `@ismailnakkar/ui-behaviours/range-picker` | listens on the document for range pickers and writes those already on the page; later calls do nothing |
 | `@ismailnakkar/ui-behaviours/range-picker.css` | the range picker's [stylesheet](#styling-the-picker) |
@@ -775,6 +825,18 @@ test one opening on load, put its markup in place before installing, in a test f
 Run this package's suite with `npm test`: oxlint, then Vitest.
 
 ## Upgrading
+
+### From 0.11
+
+- Every form now gets what `data-submit-once` gave (a second submit refused, GET forms excepted), and more: one task after the submit its
+  submit buttons are disabled (the pressed one with the ring), and enabled again on a back-forward-cache return. Give
+  every submit button a visible `:disabled` style. Mark `data-no-submit-hold` on a form whose answer keeps the page (a
+  file download), or it stays held until a reload, and on a form a script of yours holds itself. A form a script sends
+  with `post()` after cancelling the submit is let go by itself. `data-submit-once` can go; it changes nothing.
+- A `[data-step-submit]` button of type `submit` (`form="…"` when outside the form) is now the stepper's submitter, so
+  it gets the ring.
+- New: [`hold()` and `release()`](#holding-a-button). Move every script that writes `disabled` and `aria-busy` on a
+  waiting button to them. Require `^0.12.0`.
 
 ### From 0.10
 
