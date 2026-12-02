@@ -35,6 +35,10 @@ import {installUiBehaviours} from '@ismailnakkar/ui-behaviours';
 installUiBehaviours();
 ```
 
+Every form's send now disables its submit buttons, so two things more are needed: import the
+[busy spinner](#busy-spinner)'s `spinner.css`, and give every button a visible `:disabled` style (a Tailwind button has
+none of its own).
+
 Then mark up the page:
 
 | Attribute | On | Does |
@@ -43,7 +47,7 @@ Then mark up the page:
 | [`data-copy-value`](#data-copyid) | the copied element | the text to copy instead of what it shows |
 | [`data-copy-status="id"`](#data-copy-statusid) | a copy button | says the result in the live region with that id |
 | [`data-confirm="question"`](#data-confirmquestion) | a form or a submit button | asks before submitting |
-| [`data-no-submit-hold`](#sending-a-form) | a form | opts it out of the send's hold: every other form refuses a second submit and holds its buttons, the pressed one busy |
+| [`data-submit-keeps-page`](#sending-a-form) | a form or a submit button | its answer may keep the page (a download): the send's hold lets go after 5 seconds |
 | [`data-submit-on-change`](#data-submit-on-change) | a select, a checkbox or a radio in a form | submits the form when it changes |
 | [`data-show-modal="id"`](#data-show-modalid) | a button or a link | opens the dialog with that id as a modal |
 | [`data-close-modal`](#data-close-modal) | a button in a dialog | closes that dialog |
@@ -116,12 +120,26 @@ form's. A submit the page already cancelled asks nothing.
 
 Every form: the first submit goes and marks the form `data-submitting`, and every later submit of a form that does not
 use GET is refused, so a double click on a payment button pays once. A GET form (a search, a filter) only loads a page,
-so a newer submit goes and replaces the one loading. One task later, once the browser has built the form data (a submitter disabled
-during the submit event would drop its `name` and `value`), it [holds](#holding-a-button) the form's submit buttons
-(`form="…"` ones outside it too): disabled, the pressed one with the [busy spinner](#busy-spinner)'s ring. A button the
-page had already disabled is left as it was. A script's `requestSubmit()` with no button holds them all quietly. A
-page restored from the back-forward cache (Back from a provider's page) drops the mark and releases the buttons, so its
-forms send again.
+so a newer submit by script (`data-submit-on-change`, `requestSubmit()` with no button) still goes and replaces the one
+loading; its buttons are held like any other form's, so a press or Enter waits for the page. One task later, once the
+browser has built the form data (a submitter disabled during the submit event would drop its `name` and `value`), it
+[holds](#holding-a-button) the form's submit buttons (`form="…"` ones outside it too): disabled, the pressed one with
+the [busy spinner](#busy-spinner)'s ring (the first one when a script sent the form with no button). A button the page
+had already disabled is left as it was. A page restored from the back-forward cache (Back from a provider's page) drops
+the mark and releases the buttons, so its forms send again.
+
+A page that runs no `installUiBehaviours()` (a closed bundle of its own, such as a link page) installs this hold alone,
+with nothing else of the package:
+
+```js
+import {installSendHold} from '@ismailnakkar/ui-behaviours/send';
+
+installSendHold();
+```
+
+A send whose answer may keep the page (a file download, a redirect to a `magnet:` or `tg://` link) would leave its
+buttons held for good: mark the form, or the button, `data-submit-keeps-page`. It is held as usual, then let go 5
+seconds after the press, and the next press sends again.
 
 Left alone:
 
@@ -131,8 +149,6 @@ Left alone:
 - a dialog's own form (`method="dialog"`, or `formmethod` on the button), which only closes it;
 - a send that opens another tab (`target="_blank"` on the form or `formtarget` on the button), or a press with Cmd, Ctrl
   or Shift, which Chrome answers in another tab or window;
-- a form marked `data-no-submit-hold`: its answer keeps the page (a file download), which would leave the buttons held
-  for good, or a script of its own holds them (the visit ladder marks its form).
 
 ```html
 <form method="POST" action="/subscription">
@@ -140,7 +156,7 @@ Left alone:
     <button name="gateway" value="balance">Pay with balance</button>
 </form>
 
-<form method="POST" action="/files/42/download" data-no-submit-hold>
+<form method="POST" action="/files/42/download" data-submit-keeps-page>
     <button>Download</button>
 </form>
 ```
@@ -367,6 +383,53 @@ focuses its `<summary>`, which a `<details>` does not do itself. Other `<details
 </details>
 ```
 
+## Holding a button
+
+Every wait on a button goes through one pair of calls, so two waiters on one button (a countdown and a captcha, a
+form's send and a page script) never undo each other: the button opens when the last of them lets go.
+
+```js
+import {hold, release} from '@ismailnakkar/ui-behaviours/hold';
+
+hold(button, 'request');            // disabled, with the ring
+try {
+    await post(form.action, new FormData(form));
+} finally {
+    release(button, 'request');     // open again, unless another reason still holds it
+}
+```
+
+`hold(button, reason, {busy})` holds it for `reason`: disabled, and with the ring while `busy` (the default `true`); pass
+`busy: false` for a wait on the visitor (a captcha asking for a tick), which disables it without the ring. Holding again
+for the same reason moves it between the two. `release(button, reason)` lets that reason go; a reason that does not hold
+the button changes nothing, so a button the page disabled stays disabled. A button that had focus when held gets it
+back once it opens (a browser drops focus from a disabled button), unless the visitor moved it meanwhile. A held
+button gets `autocomplete="off"`, so Firefox does not bring its disabled state back on a reload or a Back without the
+cache.
+
+The reasons live on the button, `data-held-by` (all of them: the button is `disabled` while one is there) and
+`data-busy-by` (the working ones: `aria-busy="true"` while one is), space-separated, so a script that cannot import the
+package writes the same two attributes by the same rules, and a page may print them. The look of a held button is the
+app's own `:disabled` style, with the ring on top while it is busy: give every button that can wait a visible disabled
+style.
+
+### The hold protocol
+
+A script that cannot import the package (laravel-captcha's widget) and a page that prints a held button follow these
+rules; `hold()` and `release()` are one way to keep them:
+
+- `data-held-by` lists every reason holding the button, `data-busy-by` the ones of them that are working; reasons are
+  single words, one space apart, and every busy reason is a held one too.
+- The button is `disabled` exactly while `data-held-by` has a reason, and `aria-busy="true"` exactly while
+  `data-busy-by` has one.
+- Letting go of a reason that does not hold the button writes nothing.
+- One reason per waiter, named after what it waits for (`captcha`, `ladder`, `request`).
+- A page that prints `disabled` on a button a waiter will hold prints that waiter's reason with it
+  (`disabled data-held-by="ladder" data-busy-by="ladder" aria-busy="true"`), so another waiter letting go cannot open
+  it early.
+- The focus return and `autocomplete="off"` are `hold()`'s extras, not part of the protocol.
+- The protocol only grows; any other change names the hand copies to update in Upgrading.
+
 ## Styling
 
 The package sets attributes and the browser's own states; the app styles them:
@@ -374,6 +437,8 @@ The package sets attributes and the browser's own states; the app styles them:
 - `[data-copied]` and `[data-copy-failed]` on a copy button: show its "Copied" or "Copy it by hand" label instead of
   "Copy". The words are the app's, in the button.
 - `[data-submitting]` on a form sent once, to show the wait.
+- `:disabled` on a [held](#holding-a-button) button: the look of every wait. The package writes no colour.
+- `[aria-busy="true"]` on a held button that is working: the [busy spinner](#busy-spinner)'s ring.
 - `[hidden]` on a dismissed banner. A `display` of the app's own on the banner (a `flex` class, an inline
   `style="display: flex"`) beats the attribute: hide it with `[hidden] { display: none !important; }` (Tailwind 4's
   preflight has this rule), and show a reused banner by clearing `hidden`, not by setting `display`.
@@ -488,7 +553,7 @@ set, and ignores the stylesheet's.
 
 The spinner stylesheet draws a ring that turns beside the label of any button marked `aria-busy="true"`, in the button's
 text colour, so it reads on a pale button and a filled one alike. A [hold](#holding-a-button) writes the mark; a page
-may print it on a button that waits from its first paint. Screen readers hear the button as busy. Import it once, from the page's script or the app's CSS:
+may print it on a button that waits from its first paint. Import it once, from the page's script or the app's CSS:
 
 ```js
 import '@ismailnakkar/ui-behaviours/spinner.css';
@@ -516,37 +581,6 @@ the selector sits in `:where()`, so any rule of the app's wins; a button that dr
     --spinner-gap: 0;
 }
 ```
-
-### Holding a button
-
-Every wait on a button goes through one pair of calls, so two waiters on one button (a countdown and a captcha, a
-form's send and a page script) never undo each other: the button opens when the last of them lets go.
-
-```js
-import {hold, release} from '@ismailnakkar/ui-behaviours/hold';
-
-hold(button, 'request');            // disabled, with the ring
-try {
-    await post(form.action, new FormData(form));
-} finally {
-    release(button, 'request');     // open again, unless another reason still holds it
-}
-```
-
-`hold(button, reason, {busy})` holds it for `reason`: disabled, and with the ring while `busy` (the default `true`); pass
-`busy: false` for a wait on the visitor (a captcha asking for a tick), which disables it without the ring. Holding again
-for the same reason moves it between the two. `release(button, reason)` lets that reason go; a reason that does not hold
-the button changes nothing, so a button the page disabled stays disabled. A button that had focus when held gets it
-back once it opens (a browser drops focus from a disabled button), unless the visitor moved it meanwhile. A held
-button gets `autocomplete="off"`, so Firefox does not bring its disabled state back on a reload or a Back without the
-cache.
-`isHeld(button)` says whether any reason holds it.
-
-The reasons live on the button, `data-held-by` (all of them: the button is `disabled` while one is there) and
-`data-busy-by` (the working ones: `aria-busy="true"` while one is), space-separated, so a script that cannot import the
-package writes the same two attributes by the same rules, and a page may print them. The look of a held button is the
-app's own `:disabled` style, with the ring on top while it is busy: give every button that can wait a visible disabled
-style.
 
 ## Range picker
 
@@ -748,7 +782,8 @@ stylesheet does.
 |---|---|
 | `installUiBehaviours()` | listens on the document for every behaviour above, opens the `data-open-on-load` dialogs, shows each stepper at the step it opens at and keeps each scrolling table's [scrollbar insets](#scrollbars); later calls do nothing |
 | `copyText(text)` | the copy buttons' clipboard write: resolves to `true` when the clipboard took the text, `false` where `navigator.clipboard` is absent (plain http) or refuses |
-| `hold(button, reason, {busy})`, `release(button, reason)`, `isHeld(button)` | [hold a button](#holding-a-button) while something it waits for is pending; also from `@ismailnakkar/ui-behaviours/hold`, which installs nothing |
+| `installSendHold()`, from `@ismailnakkar/ui-behaviours/send` | the [send hold](#sending-a-form) alone, for a page that runs no `installUiBehaviours()`; the entry installs nothing until called, and later calls do nothing |
+| `hold(button, reason, {busy})`, `release(button, reason)`, from `@ismailnakkar/ui-behaviours/hold` | [hold a button](#holding-a-button) while something it waits for is pending; the entry installs nothing |
 | `post(url, body)` | `fetch()`es a `FormData` or `URLSearchParams` body to `url` as a POST that Laravel answers as an AJAX request; resolves to the `Response` |
 | `installRangePicker()`, from `@ismailnakkar/ui-behaviours/range-picker` | listens on the document for range pickers and writes those already on the page; later calls do nothing |
 | `@ismailnakkar/ui-behaviours/range-picker.css` | the range picker's [stylesheet](#styling-the-picker) |
@@ -825,6 +860,22 @@ test one opening on load, put its markup in place before installing, in a test f
 Run this package's suite with `npm test`: oxlint, then Vitest.
 
 ## Upgrading
+
+### From 0.12
+
+- `hold()` and `release()` come only from `@ismailnakkar/ui-behaviours/hold`: change an import from the root.
+- `isHeld()` is no longer exported: nothing outside the package used it. A script of yours that asked it reads
+  `data-held-by` instead.
+- `data-no-submit-hold` is gone: mark a send whose answer may keep the page (a download) with the new
+  `data-submit-keeps-page`, which holds it as usual and lets go after 5 seconds. A script that sends a form itself
+  cancels the submit and is let go by itself. visit-ladder 0.5 no longer holds its form's send, so print the attribute
+  on a ladder form whose last press may keep the page.
+- A form a script sends with no button now rings its first submit button, where all were held quietly.
+- New: `installSendHold()` from `@ismailnakkar/ui-behaviours/send`, the send hold alone for a page with a bundle of its
+  own (a link page running the visit ladder).
+- Fixed: a field named `method` or `target` no longer hides what the form does from the send's hold; a Cmd, Ctrl or
+  Shift press on a button's icon or label is left alone like one on the button.
+- Require `^0.13.0`.
 
 ### From 0.11
 

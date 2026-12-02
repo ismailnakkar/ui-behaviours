@@ -1,3 +1,5 @@
+import {DIALOG, submitMethod} from './helpers.js';
+
 /*
  * One press opens a dialog (data-show-modal) and another sends a form in it: a double click, two quick Enters or a held
  * Enter does not do both.
@@ -57,7 +59,7 @@ function ignoreSubmit(event) {
     const {target: form, submitter} = event;
     const inside = opened.dialog?.contains(form) || opened.dialog?.contains(submitter ?? null);
 
-    if (inside && isOpening() && !closesDialog(form, submitter)) {
+    if (inside && isOpening() && submitMethod(form, submitter) !== DIALOG) {
         event.preventDefault();
         event.stopImmediatePropagation();
     }
@@ -77,9 +79,3 @@ function ignoreHeldEnter(event) {
     }
 }
 
-// The attributes: a field named "method" hides form.method.
-function closesDialog(form, submitter) {
-    const method = submitter?.getAttribute('formmethod') ?? form.getAttribute('method');
-
-    return method?.toLowerCase() === 'dialog';
-}

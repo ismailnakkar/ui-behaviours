@@ -109,7 +109,8 @@ describe('data-steps', () => {
         expect(submitted).toBe(1);
     });
 
-    it('submits with its submit button as the submitter, so the button gets the ring', async () => {
+    // The submitter is what the send's hold rings (ui-behaviours.test.js).
+    it('submits with its submit button as the submitter', async () => {
         vi.useFakeTimers();
         document.body.innerHTML = enrolment().replace(
             '<button type="button" data-step-submit hidden>',

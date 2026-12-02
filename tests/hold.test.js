@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {afterEach, describe, expect, it} from 'vitest';
-import {hold, isHeld, release} from '../src/hold.js';
+import * as entry from '../src/hold.js';
+import {hold, release} from '../src/hold.js';
 import * as root from '../src/index.js';
 
 afterEach(() => {
@@ -152,9 +153,9 @@ describe('hold', () => {
         expect(pkg.sideEffects).not.toContain('./src/hold.js');
     });
 
-    it('is exported from the package root too', () => {
-        expect(root.hold).toBe(hold);
-        expect(root.release).toBe(release);
-        expect(root.isHeld).toBe(isHeld);
+    // One import path: ./hold has no side effects, which a third-party bundle (VHit's tracker) needs.
+    it('is exported from ./hold only, with nothing but hold and release', () => {
+        expect(Object.keys(entry).sort()).toEqual(['hold', 'release']);
+        expect('hold' in root || 'release' in root || 'isHeld' in root).toBe(false);
     });
 });

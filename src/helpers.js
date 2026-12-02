@@ -18,6 +18,23 @@ export function closestTo({target}, selector) {
     return target instanceof Element ? target.closest(selector) : null;
 }
 
+/** A submit's method and target values the behaviours act on. */
+export const GET = 'get';
+export const DIALOG = 'dialog';
+export const NEW_TAB = '_blank';
+
+/**
+ * What a submit does, read from the attributes (the button's formmethod/formtarget first): a field named "method" or
+ * "target" hides form.method and form.target. A form with no method uses GET.
+ */
+export function submitMethod(form, submitter) {
+    return (submitter?.getAttribute('formmethod') ?? form.getAttribute('method') ?? GET).toLowerCase();
+}
+
+export function submitTarget(form, submitter) {
+    return submitter?.getAttribute('formtarget') ?? form.getAttribute('target') ?? '';
+}
+
 export function isRadio(element) {
     return element instanceof HTMLInputElement && element.type === 'radio';
 }

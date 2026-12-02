@@ -6,8 +6,6 @@
 export function installUiBehaviours(): void;
 
 /** Writes text to the clipboard: false where navigator.clipboard is absent (plain http) or refuses. */
-export {hold, isHeld, release} from './hold.js';
-
 export function copyText(text: string): Promise<boolean>;
 
 /**

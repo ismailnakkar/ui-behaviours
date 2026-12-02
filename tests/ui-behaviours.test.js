@@ -1,5 +1,6 @@
 import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 import {copyText, installUiBehaviours, post} from '../src/index.js';
+import {hold} from '../src/hold.js';
 
 // The listeners sit on the document and outlive each test's markup: install once.
 beforeAll(() => {
@@ -62,9 +63,9 @@ describe('data-confirm', () => {
     });
 
     it('asks the pressed button\'s question when buttons share a form', () => {
-        // Pressed one after another on one page: out of the send's hold, which would refuse the second.
+        // Pressed one after another on one page: a GET form, which the send's hold lets send again.
         document.body.innerHTML = `
-            <form data-no-submit-hold>
+            <form>
                 <button formaction="/admin/withdrawals/5/approve" data-confirm="Approve withdrawal #5?">Approve</button>
                 <button formaction="/admin/withdrawals/5/complete" data-confirm="Complete withdrawal #5?">Complete</button>
                 <button formaction="/admin/withdrawals/5/return">Return</button>
@@ -97,7 +98,7 @@ describe('data-confirm', () => {
     });
 });
 
-describe('data-submit-once', () => {
+describe('the send hold', () => {
     // The form data is built after the submit event: the buttons are held one task later, so the pressed one's name
     // and value still go.
     it('sends the form once, keeping the pressed button\'s value, and holds its buttons a task later', () => {
@@ -169,17 +170,6 @@ describe('data-submit-once', () => {
         expect(pay.disabled).toBe(false);
     });
 
-    it('holds every submit button quietly when a script submits without one', () => {
-        vi.useFakeTimers();
-        document.body.innerHTML = '<form data-submit-once><button>Pay</button></form>';
-
-        submit(null);
-        vi.runAllTimers();
-
-        expect(document.querySelector('[aria-busy]')).toBe(null);
-        expect(document.querySelector('button').disabled).toBe(true);
-    });
-
     it('leaves the button idle when the confirm refuses the submit', () => {
         vi.useFakeTimers();
         document.body.innerHTML = '<form data-submit-once data-confirm="Cancel your plan?"><button>Cancel</button></form>';
@@ -234,17 +224,83 @@ describe('data-submit-once', () => {
         expect(button.getAttribute('aria-busy')).toBe('true');
     });
 
-    it('leaves a form marked data-no-submit-hold alone: its answer keeps the page, or a script holds it', () => {
+    it('lets a send whose answer keeps the page (a download) go after 5 seconds, marked on the form or the button', () => {
         vi.useFakeTimers();
-        document.body.innerHTML = '<form data-no-submit-hold><button>Download</button></form>';
+
+        for (const markup of ['<form method="post" data-submit-keeps-page><button>Download</button></form>', '<form method="post"><button data-submit-keeps-page>Download</button></form>']) {
+            document.body.innerHTML = markup;
+            const button = document.querySelector('button');
+
+            expect(submit(button)).toBe(true);
+            expect(submit(button)).toBe(false);
+            vi.advanceTimersByTime(4_999);
+            expect(button.disabled).toBe(true);
+            expect(button.getAttribute('aria-busy')).toBe('true');
+
+            vi.advanceTimersByTime(1);
+            expect(button.disabled).toBe(false);
+            expect(button.hasAttribute('aria-busy')).toBe(false);
+            expect(document.querySelector('form').hasAttribute('data-submitting')).toBe(false);
+            expect(submit(button)).toBe(true);
+        }
+    });
+
+    it('keeps a button another waiter holds shut when a kept page\'s send lets go', () => {
+        vi.useFakeTimers();
+        document.body.innerHTML = '<form method="post" data-submit-keeps-page><button>Download</button></form>';
+        const button = document.querySelector('button');
+        submit(button);
+        vi.advanceTimersByTime(0);
+        hold(button, 'captcha', {busy: false});
+
+        vi.advanceTimersByTime(5_000);
+
+        expect(button.disabled).toBe(true);
+        expect(button.dataset.heldBy).toBe('captcha');
+    });
+
+    // A press that left, then Back within 5 s: the first press's timer must not open the second one's button early.
+    it('drops a kept page\'s pending let-go when the page comes back from the back-forward cache', () => {
+        vi.useFakeTimers();
+        document.body.innerHTML = '<form method="post" data-submit-keeps-page><button>Download</button></form>';
+        const button = document.querySelector('button');
+        submit(button);
+        vi.advanceTimersByTime(3_000);
+        showPage({persisted: true});
+        submit(button);
+
+        vi.advanceTimersByTime(2_500);
+        expect(button.disabled).toBe(true);
+
+        vi.advanceTimersByTime(2_500);
+        expect(button.disabled).toBe(false);
+    });
+
+    // requestSubmit() with no button (data-submit-on-change, a script): the form's first button shows the work.
+    it('rings the form\'s first submit button on a send with no submitter', () => {
+        vi.useFakeTimers();
+        document.body.innerHTML = '<form method="post"><button>Save</button><button name="draft">Draft</button></form>';
+        const [save, draft] = document.querySelectorAll('button');
+
+        submit(null);
+        vi.runAllTimers();
+
+        expect(save.getAttribute('aria-busy')).toBe('true');
+        expect(draft.disabled).toBe(true);
+        expect(draft.hasAttribute('aria-busy')).toBe(false);
+    });
+
+    // 0.13 dropped the opt-out: data-submit-keeps-page is how a send lets go.
+    it('holds a form still marked data-no-submit-hold like any other', () => {
+        vi.useFakeTimers();
+        document.body.innerHTML = '<form method="post" data-no-submit-hold><button>Download</button></form>';
         const button = document.querySelector('button');
 
         expect(submit(button)).toBe(true);
-        expect(submit(button)).toBe(true);
+        expect(submit(button)).toBe(false);
         vi.runAllTimers();
 
-        expect(button.disabled).toBe(false);
-        expect(button.hasAttribute('aria-busy')).toBe(false);
+        expect(button.disabled).toBe(true);
     });
 
     it('leaves a submit that opens another tab alone, by the form\'s target or the button\'s', () => {
@@ -292,7 +348,7 @@ describe('data-submit-once', () => {
     it('leaves a press with a modifier key alone, which opens another tab', () => {
         vi.useFakeTimers();
         document.body.innerHTML = '<form method="post"><button>Filter</button></form>';
-        const button = document.querySelector('button');
+        let button = document.querySelector('button');
         // Stops the press here; the submit it would start is sent below.
         const stop = (event) => event.preventDefault();
         window.addEventListener('click', stop);
@@ -306,11 +362,46 @@ describe('data-submit-once', () => {
 
         expect(button.disabled).toBe(false);
 
+        // A press on the button's icon or label is the button's.
+        document.body.innerHTML = '<form method="post"><button><span>Filter</span></button></form>';
+        const labelled = document.querySelector('button');
+        window.addEventListener('click', stop);
+        document.querySelector('span').dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, metaKey: true}));
+        window.removeEventListener('click', stop);
+        submit(labelled);
+        vi.runAllTimers();
+        expect(labelled.disabled).toBe(false);
+
         // A plain press afterwards is held as ever.
+        document.body.innerHTML = '<form method="post"><button>Filter</button></form>';
+        button = document.querySelector('button');
         button.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}));
         submit(button);
         vi.runAllTimers();
         expect(button.disabled).toBe(true);
+    });
+
+    // A field named "method" or "target" hides form.method and form.target in a browser (happy-dom does not, so the
+    // test puts the field there by hand): the attributes say what the form does.
+    it('reads the form\'s method and target from its attributes, past a field of that name', () => {
+        vi.useFakeTimers();
+        const shadow = (form, name) => Object.defineProperty(form, name, {value: form.elements.namedItem(name)});
+
+        document.body.innerHTML = '<form method="get"><select name="method"></select><button>Show</button></form>';
+        shadow(document.querySelector('form'), 'method');
+        submit(document.querySelector('button'));
+        expect(submit(null)).toBe(true);
+
+        for (const [markup, name] of [['<form method="dialog"><input name="method"><button>Close</button></form>', 'method'], ['<form method="post" target="_blank"><input name="target"><button>Open</button></form>', 'target']]) {
+            document.body.innerHTML = markup;
+            shadow(document.querySelector('form'), name);
+            const button = document.querySelector('button');
+
+            submit(button);
+            expect(submit(button)).toBe(true);
+            vi.runAllTimers();
+            expect(button.disabled).toBe(false);
+        }
     });
 
     it('lets go of a submit a later listener cancelled, which a script sends itself', () => {

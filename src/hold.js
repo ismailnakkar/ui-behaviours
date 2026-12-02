@@ -6,8 +6,7 @@
  * - data-held-by: every reason holding the button; it is disabled while one does.
  * - data-busy-by: the held reasons that are working; aria-busy="true" (spinner.css's ring) while one is.
  */
-const HELD = 'data-held-by';
-const BUSY = 'data-busy-by';
+import {BUSY, HELD, isHeld, reasons} from './held.js';
 
 // Held buttons that had focus: a browser drops it from a disabled button, and a keyboard user would start over from the
 // top of the page once the button opens again.
@@ -48,11 +47,6 @@ function isUnfocused(document) {
     return document.activeElement === null || document.activeElement === document.body;
 }
 
-/** Whether any reason holds the button. */
-export function isHeld(button) {
-    return reasons(button, HELD).length > 0;
-}
-
 function sync(button) {
     button.disabled = isHeld(button);
 
@@ -61,10 +55,6 @@ function sync(button) {
     } else {
         button.removeAttribute('aria-busy');
     }
-}
-
-function reasons(button, name) {
-    return (button.getAttribute(name) ?? '').split(' ').filter(Boolean);
 }
 
 function with_(list, reason) {
