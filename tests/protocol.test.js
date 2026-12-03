@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
-import {afterEach, describe, expect, it} from 'vitest';
-import {hold, release} from '../src/hold.js';
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import {declared, hold, onceOpen, release} from '../src/hold.js';
 
 // The hold protocol's conformance suite (README, "The hold protocol"): frozen from 1.0, so the attribute names are
 // literal strings here, never the source's constants, and each rule a hand-written copy must keep is pinned on what a
@@ -100,12 +100,44 @@ describe('the hold protocol', () => {
         expect(pay.disabled).toBe(false);
     });
 
+    // The words never move the layout: a hand-written copy keeps the idle width the same way, and clears it with them.
+    it('keeps the idle width in min-inline-size while words show, cleared when the idle label comes back', () => {
+        const pay = button();
+        vi.spyOn(window, 'getComputedStyle').mockReturnValue({inlineSize: '96.5px'});
+
+        hold(pay, 'captcha', {label: 'Loading…'});
+        expect(pay.style.getPropertyValue('min-inline-size')).toBe('96.5px');
+        expect(protocolSection()).toContain('`min-inline-size`');
+
+        release(pay, 'captcha');
+        expect(pay.style.getPropertyValue('min-inline-size')).toBe('');
+    });
+
     it('writes nothing when a reason that does not hold the button lets go', () => {
         const pay = button('<button disabled>Pay</button>');
 
         release(pay, 'ladder');
 
         expect(pay.outerHTML).toBe('<button disabled="">Pay</button>');
+    });
+
+    // A hand-written copy lets go by its attribute alone; a reader counts the button open once no reason is left.
+    it('counts a button open once data-held-by has no reason, whoever emptied it', async () => {
+        const pay = button('<button disabled data-held-by="captcha">Pay</button>');
+        let opened = false;
+
+        onceOpen(pay, () => opened = true);
+        pay.setAttribute('data-held-by', '');
+        await new Promise((resolve) => setTimeout(resolve));
+
+        expect(opened).toBe(true);
+    });
+
+    it('reads a declared wait from data-wait-for alone, held or not', () => {
+        const pay = button('<button disabled data-wait-for="ladder captcha">Pay</button>');
+
+        expect(declared('captcha')).toEqual([pay]);
+        expect(pay.hasAttribute('data-held-by')).toBe(false);
     });
 
     it('is frozen at 1.0, additive from there', () => {

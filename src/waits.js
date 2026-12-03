@@ -31,9 +31,9 @@ export function isDeclared(button, name) {
     return reasons(button, WAIT_FOR).includes(name);
 }
 
-/** The buttons declared to wait for `name`. */
-export function declaredFor(document, name) {
-    return [...document.querySelectorAll(DECLARED)].filter((button) => reasons(button, WAIT_FOR).includes(name));
+/** The buttons within `within` (a document or an element) declared to wait for `name`. */
+export function declaredFor(within, name) {
+    return [...within.querySelectorAll(DECLARED)].filter((button) => isDeclared(button, name));
 }
 
 /** Holds every declared wait no copy has taken up yet, quietly, by its name. The unclaimed ones let go 5 s later. */

@@ -107,6 +107,22 @@ describe('declared waits', () => {
         expect(button.dataset.heldBy).toBe('captcha');
     });
 
+    // A printed shut button is not open just because no copy has taken its waits up yet.
+    it('are taken up by an onceOpen() that runs before any boot', async () => {
+        const button = page();
+        const {onceOpen, release} = await copy();
+        let runs = 0;
+
+        onceOpen(button, () => runs++);
+        expect(runs).toBe(0);
+        expect(button.dataset.heldBy).toBe('ladder captcha');
+
+        release(button, 'ladder');
+        release(button, 'captcha');
+        await vi.runOnlyPendingTimersAsync();
+        expect(runs).toBe(1);
+    });
+
     it('let go 5 s after a claim that ran before any boot, a late one included', async () => {
         const button = page();
         const {claim} = await copy();

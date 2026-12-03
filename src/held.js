@@ -1,13 +1,14 @@
 /*
  * The hold protocol (README, "The hold protocol"): the attributes every copy of this package, and a script that writes
  * them by hand, keeps on a waiting button, so two waiters (the visit ladder and the captcha, a form's send and a report)
- * never overwrite each other. Internal: package.json exports only ./hold's hold, release and claim, and ./send.
+ * never overwrite each other. Internal: package.json exports only ./hold's API (README, "API") and ./send.
  *
  * - data-held-by: every reason holding the button; it is blocked while one does.
  * - data-busy-by: the held reasons that are working; spinner.css draws its ring from it.
  * - data-label-by: the held reasons that show waiting words, newest last. Meanwhile the idle label waits in the button:
  *   a <button>'s nodes in a <template data-idle-label> before the words, an input's value in data-idle-label. It comes
- *   back once the last of them lets go.
+ *   back once the last of them lets go. While the words show, the button's inline min-inline-size holds its idle width,
+ *   so they never move the layout; it goes when the idle label comes back.
  * - <html data-hold-guard>: the page guards held buttons (waits.js), so a hold blocks with aria-disabled="true" and the
  *   button keeps its focus; without it, with native disabled, the only block another script's own listeners respect.
  */
@@ -26,6 +27,10 @@ export const GUARD = 'data-hold-guard';
 
 const ARIA_DISABLED = 'aria-disabled';
 const IDLE_LABEL = 'data-idle-label';
+// The idle width a button keeps while its words show.
+const IDLE_WIDTH = 'min-inline-size';
+// The browser computes no width for a button it does not render (display: none): there is no layout to keep.
+const NO_WIDTH = 'auto';
 // The page's waiting words, from the app's markup: on the button, its form or the page's <html>.
 const WAITING_LABEL = 'data-waiting-label';
 
@@ -128,6 +133,7 @@ function showsWords(button) {
 function showWords(button, words) {
     if (isInput(button)) {
         if (!button.hasAttribute(IDLE_LABEL)) {
+            keepIdleWidth(button);
             button.setAttribute(IDLE_LABEL, button.getAttribute('value') ?? '');
         }
 
@@ -140,6 +146,8 @@ function showWords(button, words) {
 }
 
 function keepIdleLabel(button) {
+    keepIdleWidth(button);
+
     const template = button.ownerDocument.createElement('template');
     template.setAttribute(IDLE_LABEL, '');
     template.content.append(...button.childNodes);
@@ -163,6 +171,8 @@ function showIdleLabelOnceUnlabelled(button) {
             } else {
                 button.setAttribute('value', value);
             }
+
+            dropIdleWidth(button);
         }
 
         return;
@@ -172,6 +182,26 @@ function showIdleLabelOnceUnlabelled(button) {
 
     if (template !== null) {
         button.replaceChildren(template.content);
+        dropIdleWidth(button);
+    }
+}
+
+// Measured once, with the idle label still in: a later reason's words keep the same width. The computed inline size
+// is the box the page laid out, whatever the writing mode, box-sizing or a transform.
+function keepIdleWidth(button) {
+    const width = getComputedStyle(button).inlineSize;
+
+    if (width && width !== NO_WIDTH) {
+        button.style.setProperty(IDLE_WIDTH, width);
+    }
+}
+
+// Leaves no empty style attribute behind on a button that had none.
+function dropIdleWidth(button) {
+    button.style.removeProperty(IDLE_WIDTH);
+
+    if (button.getAttribute('style') === '') {
+        button.removeAttribute('style');
     }
 }
 

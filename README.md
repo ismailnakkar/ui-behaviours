@@ -436,9 +436,13 @@ place of the button's label (an `<input>`'s value): the closest `data-waiting-la
 from the app's markup, shows those words instead, and wins when both are given. A later labelled hold replaces the
 words, and they stay until the last labelled reason lets go, when the button's own label comes back. An image button
 gets no words. Holding again for the same reason moves it between busy and quiet, and without `label` or `words` takes
-its words away. The button is shut before the words are written, so a swap that fails leaves it shut.
-`release(button, reason)` lets that reason go; a reason that does not hold the button changes nothing, so a button the
-page disabled stays disabled.
+its words away. The button is shut before the words are written, so a swap that fails leaves it shut. While words
+show, the button keeps its idle width: the first words set its inline `min-inline-size` to the width it had with its
+own label, and the label's return clears it, so shorter words never move the layout (longer ones still widen it). The
+hold owns that inline property while words show, so give a button's own minimum width in the stylesheet, not its
+`style`.
+`release(button, reason, {say})` lets that reason go; a reason that does not hold the button changes nothing, and says
+nothing, so a button the page disabled stays disabled.
 
 How a held button is shut depends on the page. `installUiBehaviours()` and `installSendHold()` mark it
 `<html data-hold-guard>` and guard it: a held button gets `aria-disabled="true"`, keeps its focus (a screen reader still
@@ -452,6 +456,32 @@ status region, `[data-hold-status]` (one `role="status"` element per layout, pri
 before anything is said), and clears them when it lets go, unless something else was said there since. A page without
 the region says nothing. A press's own wait, the [send hold](#sending-a-form) or a hold for a reason the markup did not
 declare (a tracker's report), only changes the button: the press already told the visitor what is happening.
+
+A waiter says its own words there with `say(words)`, plain text; empty words say nothing. Words that mean the button is
+ready go with its release instead, so a screen reader never hears "ready" while another waiter still holds it:
+
+```js
+import {release, say} from '@ismailnakkar/ui-behaviours/hold';
+
+say(counting);                                       // said now
+release(button, 'ladder', {say: ready});             // said once the button is open
+```
+
+`say` on a release is said once, when the button opens: at once if this release opened it, otherwise when the last
+reason lets go, whichever copy of the package (or hand-written script) lets it go, since it watches `data-held-by`. A
+button that left the page before it opened (a wall swapped in) is never said open.
+
+`onceOpen(button, then)` is the same wait for anything else a waiter does when the button really opens (another waiter
+may still hold it after its own release): it runs `then` once, at once if no reason holds the button now, otherwise
+when the last one lets go, and never for a button that left the page first. Like `claim()`, it first takes up the
+declared waits no copy has taken up yet, so a button the server printed shut is never taken for open.
+
+```js
+import {onceOpen, release} from '@ismailnakkar/ui-behaviours/hold';
+
+release(button, 'ladder');
+onceOpen(button, () => button.dataset.ladderState = 'open');    // style the waiter's own states, never another's name
+```
 
 The look of a held button is the app's own: style `[aria-disabled="true"]` and `:disabled` alike, at a readable
 contrast, and `[data-held-by]` where only a held one should change.
@@ -488,6 +518,10 @@ others'. Call `claim()` once the page is parsed (a module, a deferred script, or
 later is not in its answer. `autocomplete="off"` keeps Firefox from bringing the printed `disabled` back on a reload or
 a Back without the cache.
 
+`declared(name, within)` returns the buttons whose markup declares a wait for `name`, held or not, within `within`
+(default: the document): a waiter that needs its buttons after its wait let go (their form, a mark of its own) finds
+them there, where `claim()` returns nothing.
+
 After the press, the [send hold](#sending-a-form) holds the button again, by its own reason.
 
 ### The hold protocol
@@ -510,7 +544,9 @@ that prints a held button and a script that cannot import the package follow the
   `data-idle-label`, written only when `data-idle-label` is absent, so a later reason's words never replace the kept
   value, and shows the words as its `value`; once `data-label-by` is empty, `data-idle-label` goes back to `value` (an
   empty one removes `value`). An image button gets no words and no `data-label-by`. The button is shut before its words
-  are written.
+  are written. When the idle label is put away, the button's inline `min-inline-size` takes its computed inline size
+  (none if the browser computes none), and it is removed when the idle label comes back, with the `style` attribute if
+  nothing else is left in it.
 
   ```html
   <button aria-disabled="true" data-held-by="captcha" data-busy-by="captcha"
@@ -894,7 +930,7 @@ stylesheet does.
 | `installUiBehaviours()` | listens on the document for every behaviour above, opens the `data-open-on-load` dialogs, shows each stepper at the step it opens at and keeps each scrolling table's [scrollbar insets](#scrollbars); later calls do nothing |
 | `copyText(text)` | the copy buttons' clipboard write: resolves to `true` when the clipboard took the text, `false` where `navigator.clipboard` is absent (plain http) or refuses |
 | `installSendHold()`, from `@ismailnakkar/ui-behaviours/send` | the [send hold](#sending-a-form) alone, with the page's hold boot (the guard, the [declared waits](#waiting-for-a-script)), for a page that runs no `installUiBehaviours()`; the entry installs nothing until called, and later calls do nothing |
-| `hold(button, reason, {busy, label, words})`, `release(button, reason)`, `claim(name)`, from `@ismailnakkar/ui-behaviours/hold` | [hold a button](#holding-a-button) while something it waits for is pending, and [claim](#waiting-for-a-script) the buttons declared to wait for a script; the entry installs nothing |
+| `hold(button, reason, {busy, label, words})`, `release(button, reason, {say})`, `onceOpen(button, then)`, `claim(name)`, `declared(name, within)`, `say(words)`, from `@ismailnakkar/ui-behaviours/hold` | [hold a button](#holding-a-button) while something it waits for is pending and act once it really opens, [claim or find](#waiting-for-a-script) the buttons declared to wait for a script, and say a waiter's words in the status region; the entry installs nothing |
 | `post(url, body)` | `fetch()`es a `FormData` or `URLSearchParams` body to `url` as a POST that Laravel answers as an AJAX request; resolves to the `Response` |
 | `installRangePicker()`, from `@ismailnakkar/ui-behaviours/range-picker` | listens on the document for range pickers and writes those already on the page; later calls do nothing |
 | `@ismailnakkar/ui-behaviours/range-picker.css` | the range picker's [stylesheet](#styling-the-picker) |
@@ -984,6 +1020,18 @@ test one opening on load, put its markup in place before installing, in a test f
 Run this package's suite with `npm test`: oxlint, then Vitest.
 
 ## Upgrading
+
+### From 1.0
+
+- New in `@ismailnakkar/ui-behaviours/hold`: `say(words)` says a waiter's words in the `data-hold-status` region,
+  `release(button, reason, {say})` says them once the button is open, `onceOpen(button, then)` runs `then` once it is,
+  and `declared(name, within)` finds the buttons declared to wait for `name`, held or not. A script that wrote the
+  region itself, watched `data-held-by` for the button to open, or looked its buttons up by a `data-wait-for` selector
+  can call these instead.
+- A hold that shows words keeps the button's idle width: an inline `min-inline-size` while the words show, cleared when
+  its label comes back. Drop any width CSS you wrote so the words would not shift the layout, and move a button's own
+  inline `min-inline-size` into the stylesheet. A hand-written copy of the protocol sets and clears it the same way.
+- Require `^1.1.0` where you use them.
 
 ### From 0.16
 

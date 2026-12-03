@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
-import {afterEach, describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import * as entry from '../src/hold.js';
-import {hold, release} from '../src/hold.js';
+import {declared, hold, onceOpen, release, say} from '../src/hold.js';
 import * as root from '../src/index.js';
 
 afterEach(() => {
@@ -126,9 +126,11 @@ describe('hold', () => {
     });
 
     // One import path: ./hold has no side effects, which a third-party bundle (VHit's tracker) needs.
-    it('is exported from ./hold only, with nothing but claim, hold and release', () => {
-        expect(Object.keys(entry).sort()).toEqual(['claim', 'hold', 'release']);
-        expect('hold' in root || 'release' in root || 'claim' in root || 'isHeld' in root).toBe(false);
+    it('is exported from ./hold only, with nothing but its API', () => {
+        const api = ['claim', 'declared', 'hold', 'onceOpen', 'release', 'say'];
+
+        expect(Object.keys(entry).sort()).toEqual(api);
+        expect([...api, 'isHeld'].filter((name) => name in root)).toEqual([]);
     });
 });
 
@@ -263,6 +265,90 @@ describe('a hold\'s words', () => {
         expect(pay.innerHTML).toBe('Pay');
     });
 
+    describe('the button\'s width', () => {
+        // happy-dom lays nothing out: the idle width is what the browser would compute for the button.
+        const idleWidth = (inlineSize) => vi.spyOn(window, 'getComputedStyle').mockReturnValue({inlineSize});
+
+        it('keeps the idle width while the words show, and lets it go with the label', () => {
+            const pay = button();
+            idleWidth('96.5px');
+
+            hold(pay, 'sending', {label: 'Loading…'});
+            expect(pay.style.minInlineSize).toBe('96.5px');
+
+            release(pay, 'sending');
+            expect(pay.hasAttribute('style')).toBe(false);
+        });
+
+        it('measures it once, before the first words: a later reason\'s words keep it', () => {
+            const pay = button();
+            idleWidth('96.5px');
+            hold(pay, 'ladder', {label: 'Please wait'});
+
+            idleWidth('140px');
+            hold(pay, 'sending', {label: 'Loading…'});
+
+            expect(pay.style.minInlineSize).toBe('96.5px');
+        });
+
+        it('lets it go when the words go, though still held', () => {
+            const pay = button();
+            idleWidth('96.5px');
+            hold(pay, 'ladder', {label: 'Loading…'});
+
+            hold(pay, 'ladder');
+
+            expect(pay.hasAttribute('style')).toBe(false);
+            expect(pay.disabled).toBe(true);
+        });
+
+        it('keeps a submit input\'s idle width too', () => {
+            button('<input type="submit" value="Pay">');
+            const input = document.querySelector('input');
+            idleWidth('80px');
+
+            hold(input, 'sending', {label: 'Loading…'});
+            expect(input.style.minInlineSize).toBe('80px');
+
+            release(input, 'sending');
+            expect(input.hasAttribute('style')).toBe(false);
+        });
+
+        it('sets none for a quiet hold or an image button', () => {
+            const pay = button();
+            idleWidth('96.5px');
+            hold(pay, 'captcha');
+
+            button('<input type="image" src="go.png" alt="Go">');
+            const image = document.querySelector('input');
+            hold(image, 'sending', {label: 'Loading…'});
+
+            expect(pay.hasAttribute('style')).toBe(false);
+            expect(image.hasAttribute('style')).toBe(false);
+        });
+
+        // Not rendered (display: none): the browser computes no width, and the words shift nothing anyway.
+        it('sets none for a button with no width', () => {
+            const pay = button();
+            idleWidth('auto');
+
+            hold(pay, 'sending', {label: 'Loading…'});
+
+            expect(pay.hasAttribute('style')).toBe(false);
+        });
+
+        it('leaves the button\'s own styles as they are', () => {
+            const pay = button('<button style="color: red">Pay</button>');
+            idleWidth('96.5px');
+            hold(pay, 'sending', {label: 'Loading…'});
+
+            release(pay, 'sending');
+
+            expect(pay.style.color).toBe('red');
+            expect(pay.style.minInlineSize).toBe('');
+        });
+    });
+
     describe('the page\'s words', () => {
         afterEach(() => {
             document.documentElement.removeAttribute('data-waiting-label');
@@ -378,5 +464,238 @@ describe('the status region', () => {
         release(pay, 'ladder');
 
         expect(pay.innerHTML).toBe('Pay');
+    });
+});
+
+describe('say', () => {
+    const region = () => {
+        document.body.innerHTML = '<p role="status" data-hold-status></p>';
+
+        return document.querySelector('[data-hold-status]');
+    };
+
+    it('writes the words into the page\'s status region, as plain text', () => {
+        const status = region();
+
+        say('Your link is <b>ready</b>');
+
+        expect(status.textContent).toBe('Your link is <b>ready</b>');
+        expect(status.children).toHaveLength(0);
+    });
+
+    it('leaves the region as it is for empty words', () => {
+        const status = region();
+        say('Counting down');
+
+        say('');
+
+        expect(status.textContent).toBe('Counting down');
+    });
+
+    it('does without a region', () => {
+        expect(() => say('Ready')).not.toThrow();
+    });
+});
+
+describe('release with words to say', () => {
+    // A MutationObserver reports after the task that changed the button.
+    const settled = () => new Promise((resolve) => setTimeout(resolve));
+
+    // A page whose declared waits a copy took up (a boot, or the waiter's claim()), as onceOpen() would take them up.
+    const page = (markup = '<button data-wait-for="ladder" data-waits-adopted>Pay</button>') => {
+        document.body.innerHTML = `<p role="status" data-hold-status></p>${markup}`;
+
+        return [document.querySelector('[data-hold-status]'), document.querySelector('button')];
+    };
+
+    it('says them at once when the release opens the button', () => {
+        const [status, pay] = page();
+        hold(pay, 'ladder', {busy: true});
+
+        release(pay, 'ladder', {say: 'Your link is ready'});
+
+        expect(pay.disabled).toBe(false);
+        expect(status.textContent).toBe('Your link is ready');
+    });
+
+    it('says them in place of the released reason\'s own words', () => {
+        const [status, pay] = page();
+        hold(pay, 'ladder', {label: 'Please wait'});
+
+        release(pay, 'ladder', {say: 'Your link is ready'});
+
+        expect(status.textContent).toBe('Your link is ready');
+    });
+
+    it('waits while another reason still holds the button, and says them once it lets go', async () => {
+        const [status, pay] = page();
+        hold(pay, 'ladder');
+        hold(pay, 'captcha');
+
+        release(pay, 'ladder', {say: 'Your link is ready'});
+        await settled();
+        expect(status.textContent).toBe('');
+
+        release(pay, 'captcha');
+        await settled();
+        expect(status.textContent).toBe('Your link is ready');
+    });
+
+    // Another copy of the package (a bundled one) or a hand-written script lets go through the attribute alone.
+    it('hears a hold lifted by another copy', async () => {
+        const [status, pay] = page();
+        hold(pay, 'ladder');
+        pay.setAttribute('data-held-by', 'ladder captcha');
+
+        release(pay, 'ladder', {say: 'Your link is ready'});
+        pay.removeAttribute('data-held-by');
+        await settled();
+
+        expect(status.textContent).toBe('Your link is ready');
+    });
+
+    it('says them once only', async () => {
+        const [status, pay] = page();
+        hold(pay, 'ladder');
+        hold(pay, 'captcha');
+        release(pay, 'ladder', {say: 'Your link is ready'});
+        release(pay, 'captcha');
+        await settled();
+
+        status.textContent = '';
+        hold(pay, 'request');
+        release(pay, 'request');
+        await settled();
+
+        expect(status.textContent).toBe('');
+    });
+
+    it('never says them for a button that left the page before it opened', async () => {
+        const [status, pay] = page();
+        hold(pay, 'ladder');
+        hold(pay, 'captcha');
+        release(pay, 'ladder', {say: 'Your link is ready'});
+
+        pay.remove();
+        release(pay, 'captcha');
+        await settled();
+
+        expect(status.textContent).toBe('');
+    });
+
+    it('never says them for a button released after it left the page', () => {
+        const [status, pay] = page();
+        hold(pay, 'ladder');
+
+        pay.remove();
+        release(pay, 'ladder', {say: 'Your link is ready'});
+
+        expect(status.textContent).toBe('');
+    });
+
+    it('says nothing for a reason that does not hold the button', async () => {
+        const [status, pay] = page();
+
+        release(pay, 'ladder', {say: 'Your link is ready'});
+        await settled();
+
+        expect(status.textContent).toBe('');
+    });
+
+    it('releases as before without them', () => {
+        const [status, pay] = page();
+        hold(pay, 'ladder');
+
+        release(pay, 'ladder', {say: ''});
+        release(pay, 'ladder');
+
+        expect(pay.disabled).toBe(false);
+        expect(status.textContent).toBe('');
+    });
+});
+
+describe('onceOpen', () => {
+    // A MutationObserver reports after the task that changed the button.
+    const settled = () => new Promise((resolve) => setTimeout(resolve));
+
+    it('runs at once for a button no reason holds', () => {
+        const pay = button();
+        let runs = 0;
+
+        onceOpen(pay, () => runs++);
+
+        expect(runs).toBe(1);
+    });
+
+    it('waits for the last reason to let go, and runs once only', async () => {
+        const pay = button();
+        hold(pay, 'ladder');
+        hold(pay, 'captcha');
+        let runs = 0;
+
+        onceOpen(pay, () => runs++);
+        release(pay, 'ladder');
+        await settled();
+        expect(runs).toBe(0);
+
+        release(pay, 'captcha');
+        await settled();
+        expect(runs).toBe(1);
+
+        hold(pay, 'request');
+        release(pay, 'request');
+        await settled();
+        expect(runs).toBe(1);
+    });
+
+    // Another copy of the package (a bundled one) or a hand-written script lets go through the attribute alone.
+    it('hears a hold lifted by another copy', async () => {
+        const pay = button('<button disabled data-held-by="ladder">Pay</button>');
+        let runs = 0;
+
+        onceOpen(pay, () => runs++);
+        pay.removeAttribute('data-held-by');
+        await settled();
+
+        expect(runs).toBe(1);
+    });
+
+    it('never runs for a button that left the page', async () => {
+        const pay = button();
+        hold(pay, 'ladder');
+        let runs = 0;
+
+        onceOpen(pay, () => runs++);
+        pay.remove();
+        release(pay, 'ladder');
+        await settled();
+
+        onceOpen(pay, () => runs++);
+        expect(runs).toBe(0);
+    });
+});
+
+describe('declared', () => {
+    it('finds the buttons and inputs declared to wait for the name, held or not', () => {
+        document.body.innerHTML = '<button data-wait-for="ladder captcha">Get</button>'
+            + '<input type="submit" data-held-by="ladder" data-wait-for="ladder">'
+            + '<button data-wait-for="captcha">Pay</button><div data-wait-for="ladder"></div>';
+        const [get, input] = document.querySelectorAll('button, input');
+
+        expect(declared('ladder')).toEqual([get, input]);
+    });
+
+    it('looks only within the given root', () => {
+        document.body.innerHTML = '<form><button data-wait-for="ladder">Get</button></form>'
+            + '<button data-wait-for="ladder">Other</button>';
+        const form = document.querySelector('form');
+
+        expect(declared('ladder', form)).toEqual([form.querySelector('button')]);
+    });
+
+    it('finds none where nothing declares the name', () => {
+        button('<button data-wait-for="captcha">Pay</button>');
+
+        expect(declared('ladder')).toEqual([]);
     });
 });
