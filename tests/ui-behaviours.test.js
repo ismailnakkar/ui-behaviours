@@ -10,6 +10,7 @@ beforeAll(() => {
 afterEach(() => {
     vi.useRealTimers();
     document.body.innerHTML = '';
+    document.documentElement.removeAttribute('data-waiting-label');
 });
 
 const refused = () => new DOMException('The request is not allowed');
@@ -143,17 +144,65 @@ describe('the send hold', () => {
         expect(submit(button)).toBe(false);
     });
 
-    it('rings the pressed button and quietly holds the form\'s other submit buttons', () => {
+    it('holds every submit button quietly and gives the pressed one the page\'s waiting words', () => {
         vi.useFakeTimers();
+        document.documentElement.dataset.waitingLabel = 'Loading…';
         document.body.innerHTML = '<form data-submit-once><button>Pay by card</button><button>Pay with balance</button></form>';
         const [card, balance] = document.querySelectorAll('button');
 
         submit(balance);
         vi.runAllTimers();
 
-        expect(balance.getAttribute('aria-busy')).toBe('true');
         expect([card.disabled, balance.disabled]).toEqual([true, true]);
-        expect(card.hasAttribute('aria-busy')).toBe(false);
+        expect(balance.textContent).toBe('Loading…');
+        expect(card.innerHTML).toBe('Pay by card');
+        expect([card.hasAttribute('aria-busy'), balance.hasAttribute('aria-busy')]).toEqual([false, false]);
+    });
+
+    it('takes the closest waiting words: the button\'s, then its form\'s, then the page\'s', () => {
+        vi.useFakeTimers();
+        document.documentElement.dataset.waitingLabel = 'Loading…';
+        const cases = {
+            '<form><button>Go</button></form>': 'Loading…',
+            '<form data-waiting-label="Uploading…"><button>Go</button></form>': 'Uploading…',
+            '<form data-waiting-label="Uploading…"><button data-waiting-label="Shortening…">Go</button></form>': 'Shortening…',
+            '<form id="upload" data-waiting-label="Uploading…"></form><button form="upload">Go</button>': 'Uploading…',
+        };
+
+        for (const [markup, words] of Object.entries(cases)) {
+            document.body.innerHTML = markup;
+            const button = document.querySelector('button');
+            submit(button);
+            vi.runAllTimers();
+
+            expect(button.textContent).toBe(words);
+        }
+    });
+
+    it('shows no words when the page prints none', () => {
+        vi.useFakeTimers();
+        document.body.innerHTML = '<form><button>Pay</button></form>';
+        const button = document.querySelector('button');
+
+        submit(button);
+        vi.runAllTimers();
+
+        expect(button.disabled).toBe(true);
+        expect(button.innerHTML).toBe('Pay');
+        expect(button.hasAttribute('data-label-by')).toBe(false);
+    });
+
+    it('brings the label back on a back-forward-cache return', () => {
+        vi.useFakeTimers();
+        document.documentElement.dataset.waitingLabel = 'Loading…';
+        document.body.innerHTML = '<form><button>Pay <small>$5</small></button></form>';
+        const button = document.querySelector('button');
+        submit(button);
+        vi.runAllTimers();
+
+        showPage({persisted: true});
+
+        expect(button.innerHTML).toBe('Pay <small>$5</small>');
     });
 
     it('leaves a button that was already disabled as it was, through the return too', () => {
@@ -178,22 +227,22 @@ describe('the send hold', () => {
         submit(document.querySelector('button'));
         vi.runAllTimers();
 
-        expect(document.querySelector('button').hasAttribute('aria-busy')).toBe(false);
         expect(document.querySelector('button').disabled).toBe(false);
     });
 
     it('releases a button outside the form with data-submitting on a back-forward-cache return', () => {
         vi.useFakeTimers();
-        document.body.innerHTML = '<form id="pay" data-submit-once></form><button form="pay">Pay</button>';
+        document.body.innerHTML = '<form id="pay" data-submit-once></form><button form="pay" data-waiting-label="Loading…">Pay</button>';
         const button = document.querySelector('button');
         submit(button);
         vi.runAllTimers();
         expect(button.disabled).toBe(true);
+        expect(button.textContent).toBe('Loading…');
 
         showPage({persisted: true});
 
-        expect(button.hasAttribute('aria-busy')).toBe(false);
         expect(button.disabled).toBe(false);
+        expect(button.innerHTML).toBe('Pay');
         expect(document.querySelector('form').hasAttribute('data-submitting')).toBe(false);
     });
 
@@ -221,11 +270,11 @@ describe('the send hold', () => {
         vi.runAllTimers();
 
         expect(button.disabled).toBe(true);
-        expect(button.getAttribute('aria-busy')).toBe('true');
     });
 
     it('lets a send whose answer keeps the page (a download) go after 5 seconds, marked on the form or the button', () => {
         vi.useFakeTimers();
+        document.documentElement.dataset.waitingLabel = 'Loading…';
 
         for (const markup of ['<form method="post" data-submit-keeps-page><button>Download</button></form>', '<form method="post"><button data-submit-keeps-page>Download</button></form>']) {
             document.body.innerHTML = markup;
@@ -235,11 +284,11 @@ describe('the send hold', () => {
             expect(submit(button)).toBe(false);
             vi.advanceTimersByTime(4_999);
             expect(button.disabled).toBe(true);
-            expect(button.getAttribute('aria-busy')).toBe('true');
+            expect(button.textContent).toBe('Loading…');
 
             vi.advanceTimersByTime(1);
             expect(button.disabled).toBe(false);
-            expect(button.hasAttribute('aria-busy')).toBe(false);
+            expect(button.innerHTML).toBe('Download');
             expect(document.querySelector('form').hasAttribute('data-submitting')).toBe(false);
             expect(submit(button)).toBe(true);
         }
@@ -251,7 +300,7 @@ describe('the send hold', () => {
         const button = document.querySelector('button');
         submit(button);
         vi.advanceTimersByTime(0);
-        hold(button, 'captcha', {busy: false});
+        hold(button, 'captcha');
 
         vi.advanceTimersByTime(5_000);
 
@@ -305,18 +354,19 @@ describe('the send hold', () => {
         expect(pay.hasAttribute('data-held-by')).toBe(false);
     });
 
-    // requestSubmit() with no button (data-submit-on-change, a script): the form's first button shows the work.
-    it('rings the form\'s first submit button on a send with no submitter', () => {
+    // requestSubmit() with no button (data-submit-on-change, a script): the form's first button shows the words.
+    it('gives the form\'s first submit button the words on a send with no submitter', () => {
         vi.useFakeTimers();
+        document.documentElement.dataset.waitingLabel = 'Loading…';
         document.body.innerHTML = '<form method="post"><button>Save</button><button name="draft">Draft</button></form>';
         const [save, draft] = document.querySelectorAll('button');
 
         submit(null);
         vi.runAllTimers();
 
-        expect(save.getAttribute('aria-busy')).toBe('true');
+        expect(save.textContent).toBe('Loading…');
         expect(draft.disabled).toBe(true);
-        expect(draft.hasAttribute('aria-busy')).toBe(false);
+        expect(draft.innerHTML).toBe('Draft');
     });
 
     // 0.13 dropped the opt-out: data-submit-keeps-page is how a send lets go.

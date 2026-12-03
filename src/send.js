@@ -13,6 +13,8 @@ const SENDING = 'sending';
 // KEPT_PAGE_MS and the next press posts.
 const KEEPS_PAGE = 'data-submit-keeps-page';
 const KEPT_PAGE_MS = 5000;
+// The words a sending button shows, from the app's markup: on the button, its form or the page's <html>.
+const WAITING_LABEL = 'data-waiting-label';
 
 /** A kept page's send, by form: its pending let-go. */
 const sendTimers = new WeakMap();
@@ -25,10 +27,10 @@ export const installSendHold = once(() => {
     window.addEventListener('pageshow', releaseSubmitted);
 });
 
-// Every form: refuses a second submit, and holds the form's submit buttons (the pressed one with the ring) one task
-// later: the browser builds the form data after the submit event, and a submitter disabled in it would drop its name
-// and value. A send that leaves this page alone (a dialog's, another tab's) is left alone, and so is a submit a later
-// listener cancelled to send it itself, which the task-later check finds.
+// Every form: refuses a second submit, and holds the form's submit buttons (the pressed one with the waiting words)
+// one task later: the browser builds the form data after the submit event, and a submitter disabled in it would drop
+// its name and value. A send that leaves this page alone (a dialog's, another tab's) is left alone, and so is a submit
+// a later listener cancelled to send it itself, which the task-later check finds.
 function submitOnce(event) {
     const form = event.target;
 
@@ -73,8 +75,8 @@ function notePress(event) {
     pressedToAnotherTab = event.metaKey || event.ctrlKey || event.shiftKey ? closestTo(event, 'button, input') : null;
 }
 
-// A button already disabled by the page (and held by no one) stays the page's: it is never held, so never opened. The
-// ring goes on the pressed button, or the first one when a script sent the form.
+// A button already disabled by the page (and held by no one) stays the page's: it is never held, so never opened. All
+// are held quietly; the waiting words go on the pressed button, or the first one when a script sent the form.
 function holdButtons(form, pressed) {
     const buttons = submitButtons(form);
     const working = pressed ?? buttons[0];
@@ -82,9 +84,17 @@ function holdButtons(form, pressed) {
     for (const button of buttons) {
         // :disabled, not .disabled: a disabled fieldset disables the button without setting it.
         if (!button.matches(':disabled') || isHeld(button)) {
-            hold(button, SENDING, {busy: button === working});
+            hold(button, SENDING, button === working ? {label: waitingLabel(button)} : {});
         }
     }
+}
+
+// The closest data-waiting-label: the button's own, then its form's (a form="…" button outside it included), then the
+// page's on <html>. None: no words.
+function waitingLabel(button) {
+    const from = button.hasAttribute(WAITING_LABEL) || button.form.contains(button) ? button : button.form;
+
+    return from.closest(`[${WAITING_LABEL}]`)?.getAttribute(WAITING_LABEL);
 }
 
 // A page back from the back-forward cache (Back from a payment page) may send its forms again.

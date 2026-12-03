@@ -1,19 +1,27 @@
 /**
  * One way for every waiter to hold a button: the reasons holding it live on the button, so two waiters (the visit
  * ladder and the captcha, a form's send and a script) never overwrite each other, and a script that cannot import
- * this (laravel-captcha's widget) writes the same two attributes by the same rules.
+ * this (laravel-captcha's widget) writes the same attributes by the same rules.
  *
  * - data-held-by: every reason holding the button; it is disabled while one does.
  * - data-busy-by: the held reasons that are working; aria-busy="true" (spinner.css's ring) while one is.
+ * - data-label-by: the held reasons that show waiting words, newest last. Meanwhile the idle label waits in the button:
+ *   a <button>'s nodes in a <template data-idle-label> before the words, an input's value in data-idle-label. It comes
+ *   back once the last of them lets go.
  */
-import {BUSY, HELD, isHeld, reasons} from './held.js';
+import {BUSY, HELD, isHeld, LABELLED, reasons} from './held.js';
+
+const IDLE_LABEL = 'data-idle-label';
 
 // Held buttons that had focus: a browser drops it from a disabled button, and a keyboard user would start over from the
 // top of the page once the button opens again.
 const hadFocus = new WeakSet();
 
-/** Holds the button for `reason`: disabled, with the ring while it is busy (the default). Holding again moves it. */
-export function hold(button, reason, {busy = true} = {}) {
+/**
+ * Holds the button for `reason`: disabled, with the ring while `busy`, and `label`'s words in place of its own label.
+ * Holding again moves it.
+ */
+export function hold(button, reason, {busy = false, label} = {}) {
     if (button.ownerDocument.activeElement === button) {
         hadFocus.add(button);
     }
@@ -22,6 +30,16 @@ export function hold(button, reason, {busy = true} = {}) {
     button.setAttribute('autocomplete', 'off');
     write(button, HELD, with_(reasons(button, HELD), reason));
     write(button, BUSY, busy ? with_(reasons(button, BUSY), reason) : without(reasons(button, BUSY), reason));
+
+    const otherLabelled = without(reasons(button, LABELLED), reason);
+
+    if (label && showsWords(button)) {
+        write(button, LABELLED, [...otherLabelled, reason]);
+        showWords(button, label);
+    } else {
+        write(button, LABELLED, otherLabelled);
+    }
+
     sync(button);
 }
 
@@ -36,6 +54,7 @@ export function release(button, reason) {
 
     write(button, HELD, without(reasons(button, HELD), reason));
     write(button, BUSY, without(reasons(button, BUSY), reason));
+    write(button, LABELLED, without(reasons(button, LABELLED), reason));
     sync(button);
 
     if (!isHeld(button) && hadFocus.delete(button) && isUnfocused(button.ownerDocument)) {
@@ -55,6 +74,69 @@ function sync(button) {
     } else {
         button.removeAttribute('aria-busy');
     }
+
+    if (reasons(button, LABELLED).length === 0) {
+        showIdleLabel(button);
+    }
+}
+
+// An image button shows a picture, and its alt names it: it gets no words.
+function showsWords(button) {
+    return !(isInput(button) && button.type === 'image');
+}
+
+function showWords(button, words) {
+    if (isInput(button)) {
+        if (!button.hasAttribute(IDLE_LABEL)) {
+            button.setAttribute(IDLE_LABEL, button.getAttribute('value') ?? '');
+        }
+
+        button.setAttribute('value', words);
+
+        return;
+    }
+
+    button.replaceChildren(idleLabelOf(button) ?? keepIdleLabel(button), words);
+}
+
+function keepIdleLabel(button) {
+    const template = button.ownerDocument.createElement('template');
+    template.setAttribute(IDLE_LABEL, '');
+    template.content.append(...button.childNodes);
+
+    return template;
+}
+
+function showIdleLabel(button) {
+    if (isInput(button)) {
+        if (button.hasAttribute(IDLE_LABEL)) {
+            // An empty one had no value: the browser's own "Submit", which an empty value would blank.
+            const value = button.getAttribute(IDLE_LABEL);
+            button.removeAttribute(IDLE_LABEL);
+
+            if (value === '') {
+                button.removeAttribute('value');
+            } else {
+                button.setAttribute('value', value);
+            }
+        }
+
+        return;
+    }
+
+    const template = idleLabelOf(button);
+
+    if (template !== null) {
+        button.replaceChildren(template.content);
+    }
+}
+
+function idleLabelOf(button) {
+    return button.querySelector(`:scope > template[${IDLE_LABEL}]`);
+}
+
+function isInput(button) {
+    return button.localName === 'input';
 }
 
 function with_(list, reason) {

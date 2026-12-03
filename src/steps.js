@@ -131,7 +131,7 @@ function submit(stepper) {
     const button = stepper.querySelector(SUBMIT);
 
     // Its own submit button (type="submit" form="…" when it sits outside the form) as the submitter, so the send's
-    // hold rings on it.
+    // hold gives it the waiting words.
     form?.requestSubmit(button?.type === 'submit' && button.form === form ? button : undefined);
 }
 

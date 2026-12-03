@@ -1,8 +1,8 @@
 /*
  * A busy spinner (README, "Busy spinner"): a ring that turns beside the label of any button marked aria-busy="true",
- * in the button's text colour, so it reads on a pale button and a filled one alike. A busy hold (hold.js) marks it: the
- * pressed button while its form sends, and any other wait. The button part of the selector sits in :where(), so any rule of
- * the app's wins.
+ * in the button's text colour, so it reads on a pale button and a filled one alike, at once. A busy hold (hold.js)
+ * marks it: a button waiting on a check before its first press (an ad-block check, a captcha loading); a wait after a
+ * press is held quietly. The button part of the selector sits in :where(), so any rule of the app's wins.
  */
 :where(button)[aria-busy="true"]::before {
     content: '';

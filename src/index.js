@@ -107,7 +107,8 @@ function confirmSubmit(event) {
     }
 }
 
-// requestSubmit(), not submit(): the browser checks the fields, and data-confirm and the send's hold apply.
+// requestSubmit(), not submit(): the browser checks the fields, and data-confirm and the send's hold apply (with no
+// submitter, the form's first submit button shows the waiting words).
 function submitOnChange({target}) {
     if (target instanceof Element && target.hasAttribute('data-submit-on-change')) {
         target.form?.requestSubmit();

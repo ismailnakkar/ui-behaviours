@@ -109,7 +109,7 @@ describe('data-steps', () => {
         expect(submitted).toBe(1);
     });
 
-    // The submitter is what the send's hold rings (ui-behaviours.test.js).
+    // The submitter is what the send's hold gives the waiting words (ui-behaviours.test.js).
     it('submits with its submit button as the submitter', async () => {
         vi.useFakeTimers();
         document.body.innerHTML = enrolment().replace(
