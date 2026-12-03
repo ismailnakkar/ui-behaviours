@@ -1,7 +1,7 @@
 /**
- * Listens on the document for every behaviour, opens the data-open-on-load dialogs, shows each data-steps stepper at
- * the step it opens at and keeps each scrolling table's scrollbar insets, measured from its sticky head and foot. Later
- * calls do nothing.
+ * Listens on the document for every behaviour, installs the send hold (which boots the page's holds: the guard and the
+ * declared waits), opens the data-open-on-load dialogs, shows each data-steps stepper at the step it opens at and keeps
+ * each scrolling table's scrollbar insets, measured from its sticky head and foot. Later calls do nothing.
  */
 export function installUiBehaviours(): void;
 

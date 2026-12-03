@@ -188,7 +188,6 @@ describe('the press that opens a dialog', () => {
         const form = document.querySelector('#inside');
         const ask = vi.fn(() => true);
         vi.stubGlobal('confirm', ask);
-        form.toggleAttribute('data-submit-once', true);
         form.dataset.confirm = 'Return it?';
 
         click('#opener');

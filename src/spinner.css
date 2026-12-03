@@ -1,10 +1,10 @@
 /*
- * A busy spinner (README, "Busy spinner"): a ring that turns beside the label of any button marked aria-busy="true",
- * in the button's text colour, so it reads on a pale button and a filled one alike, at once. A busy hold (hold.js)
- * marks it: a button waiting on a check before its first press (an ad-block check, a captcha loading); a wait after a
- * press is held quietly. The button part of the selector sits in :where(), so any rule of the app's wins.
+ * A busy spinner (README, "Busy spinner"): a ring that turns beside the label of any button a working reason holds
+ * (data-busy-by: an ad-block check, a captcha loading), in the button's text colour, so it reads on a pale button and a
+ * filled one alike. It shows after a second: a wait shorter than that needs no sign. The button part of the selector
+ * sits in :where(), so any rule of the app's wins.
  */
-:where(button)[aria-busy="true"]::before {
+:where(button)[data-busy-by]::before {
     content: '';
     display: inline-block;
     /* Its size in a flex button too; there its gap is the button's own, so the button sets --spinner-gap: 0. */
@@ -20,13 +20,24 @@
     border: 2.5px solid color-mix(in srgb, currentColor 25%, transparent);
     border-top-color: currentColor;
     border-radius: 50%;
-    animation: ui-behaviours-spin 0.8s linear infinite;
+    /* The first second takes no room (ui-behaviours-ring-delay), then the ring turns. */
+    animation: ui-behaviours-ring-delay 1s, ui-behaviours-spin 0.8s linear infinite;
 }
 
 /* Slower, never still: a ring that stops reads as a page that froze. */
 @media (prefers-reduced-motion: reduce) {
-    :where(button)[aria-busy="true"]::before {
-        animation-duration: 1.6s;
+    :where(button)[data-busy-by]::before {
+        animation-duration: 1s, 1.6s;
+    }
+}
+
+/* Held for its whole run (from and to alike), then gone: the ring and its gap appear at once. */
+@keyframes ui-behaviours-ring-delay {
+    from,
+    to {
+        width: 0;
+        margin-inline-end: 0;
+        border-width: 0;
     }
 }
 

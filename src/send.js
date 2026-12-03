@@ -1,13 +1,14 @@
 /*
- * The send hold, on every form: a second submit refused, the form's submit buttons held while it sends. Its own entry
- * (./send), free of side effects, for a page that runs no installUiBehaviours(): a closed link-page bundle.
+ * The send hold, on every form: a second submit refused, the form's submit buttons held while it sends. It boots the
+ * page's holds too: the guard, and the declared waits (waits.js). Its own entry (./send), free of side effects, for a
+ * page that runs no installUiBehaviours(): a closed link-page bundle.
  */
 import {closestTo, DIALOG, GET, NEW_TAB, once, submitMethod, submitTarget} from './helpers.js';
-import {isHeld} from './held.js';
-import {hold, release} from './hold.js';
+import {isHeld, liftHold, placeHold} from './held.js';
+import {adoptDeclaredWaits, guardHeldButtons} from './waits.js';
 
 const SUBMITTING = 'data-submitting';
-// The reason a form's send holds its buttons by (hold.js).
+// The reason a form's send holds its buttons by (held.js).
 const SENDING = 'sending';
 // On a form or a submit button: the answer may keep the page (a download, a magnet: link), so the send lets go after
 // KEPT_PAGE_MS and the next press posts.
@@ -19,6 +20,9 @@ const sendTimers = new WeakMap();
 
 /** Listens on the document; installUiBehaviours() calls it after data-confirm's listener. Later calls do nothing. */
 export const installSendHold = once(() => {
+    // The guard first: the declared waits are then held the guarded way.
+    guardHeldButtons(document);
+    adoptDeclaredWaits(document);
     document.addEventListener('submit', submitOnce);
     // Capture: seen before any page listener cancels the press.
     document.addEventListener('click', notePress, {capture: true});
@@ -82,7 +86,8 @@ function holdButtons(form, pressed) {
     for (const button of buttons) {
         // :disabled, not .disabled: a disabled fieldset disables the button without setting it.
         if (!button.matches(':disabled') || isHeld(button)) {
-            hold(button, SENDING, {words: button === working});
+            // Not hold(): the page is on its way out (the browser shows its own progress), so nothing is said.
+            placeHold(button, SENDING, {words: button === working});
         }
     }
 }
@@ -102,7 +107,7 @@ function letGo(form) {
     form.removeAttribute(SUBMITTING);
 
     for (const button of submitButtons(form)) {
-        release(button, SENDING);
+        liftHold(button, SENDING);
     }
 }
 

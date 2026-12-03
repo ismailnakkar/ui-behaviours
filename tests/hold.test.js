@@ -1,19 +1,12 @@
 import {readFileSync} from 'node:fs';
 import {afterEach, describe, expect, it} from 'vitest';
 import * as entry from '../src/hold.js';
-import {hold, release, waitsToOpen} from '../src/hold.js';
+import {hold, release} from '../src/hold.js';
 import * as root from '../src/index.js';
 
 afterEach(() => {
     document.body.innerHTML = '';
 });
-
-/** What a browser does to a focused button that turns disabled; happy-dom keeps the focus there. */
-function dropFocus(element) {
-    element.disabled = false;
-    element.blur();
-    element.disabled = true;
-}
 
 function button(markup = '<button>Pay</button>') {
     document.body.innerHTML = markup;
@@ -30,8 +23,8 @@ describe('hold', () => {
 
         expect(pay.disabled).toBe(true);
         expect(pay.dataset.heldBy).toBe('request');
-        expect(pay.hasAttribute('aria-busy')).toBe(false);
         expect(pay.hasAttribute('data-busy-by')).toBe(false);
+        expect(pay.hasAttribute('aria-busy')).toBe(false);
     });
 
     it('draws the ring on a busy hold', () => {
@@ -40,8 +33,8 @@ describe('hold', () => {
         hold(pay, 'ladder', {busy: true});
 
         expect(pay.disabled).toBe(true);
-        expect(pay.getAttribute('aria-busy')).toBe('true');
         expect(pay.dataset.busyBy).toBe('ladder');
+        expect(pay.hasAttribute('aria-busy')).toBe(false);
     });
 
     it('opens only when the last reason is released', () => {
@@ -51,7 +44,7 @@ describe('hold', () => {
 
         release(pay, 'ladder');
         expect(pay.disabled).toBe(true);
-        expect(pay.hasAttribute('aria-busy')).toBe(false);
+        expect(pay.hasAttribute('data-busy-by')).toBe(false);
 
         release(pay, 'captcha');
         expect(pay.disabled).toBe(false);
@@ -64,10 +57,10 @@ describe('hold', () => {
         hold(pay, 'captcha', {busy: true});
 
         hold(pay, 'captcha');
-        expect(pay.hasAttribute('aria-busy')).toBe(false);
+        expect(pay.hasAttribute('data-busy-by')).toBe(false);
 
         hold(pay, 'captcha', {busy: true});
-        expect(pay.getAttribute('aria-busy')).toBe('true');
+        expect(pay.dataset.busyBy).toBe('captcha');
         expect(pay.dataset.heldBy).toBe('captcha');
     });
 
@@ -78,18 +71,18 @@ describe('hold', () => {
 
         release(pay, 'ladder');
 
-        expect(pay.getAttribute('aria-busy')).toBe('true');
+        expect(pay.dataset.busyBy).toBe('captcha');
     });
 
     it('reads the marks a server or another script wrote', () => {
-        const pay = button('<button disabled aria-busy="true" data-held-by="captcha" data-busy-by="captcha">Pay</button>');
+        const pay = button('<button disabled data-held-by="captcha" data-busy-by="captcha">Pay</button>');
 
         hold(pay, 'ladder', {busy: true});
         release(pay, 'captcha');
 
         expect(pay.disabled).toBe(true);
         expect(pay.dataset.heldBy).toBe('ladder');
-        expect(pay.getAttribute('aria-busy')).toBe('true');
+        expect(pay.dataset.busyBy).toBe('ladder');
     });
 
     it('ignores the release of a reason that does not hold it', () => {
@@ -101,19 +94,8 @@ describe('hold', () => {
         expect(pay.disabled).toBe(true);
     });
 
-    // Disabling the focused button drops focus to the page: a keyboard user would start over from the top.
-    it('gives focus back to a button that had it when held, once it opens', () => {
-        const pay = button('<button>Pay</button><input>');
-        pay.focus();
-        hold(pay, 'request');
-        dropFocus(pay);
-
-        release(pay, 'request');
-
-        expect(document.activeElement).toBe(pay);
-    });
-
-    it('leaves focus where the visitor moved it meanwhile', () => {
+    // 1.0 dropped them: with aria-disabled a held button keeps its focus, and Firefox restores no aria state.
+    it('neither moves focus nor writes autocomplete', () => {
         const pay = button('<button>Pay</button><input>');
         pay.focus();
         hold(pay, 'request');
@@ -122,30 +104,18 @@ describe('hold', () => {
         release(pay, 'request');
 
         expect(document.activeElement).toBe(document.querySelector('input'));
+        expect(pay.hasAttribute('autocomplete')).toBe(false);
     });
 
-    it('gives focus back only once the last reason lets go', () => {
+    // A label swap that throws must not leave a button marked held but pressable.
+    it('blocks the button before it writes the words', () => {
         const pay = button();
-        pay.focus();
-        hold(pay, 'request');
-        hold(pay, 'ladder');
-        dropFocus(pay);
+        pay.replaceChildren = () => {
+            throw new Error('swap failed');
+        };
 
-        release(pay, 'request');
-        expect(document.activeElement).toBe(document.body);
-
-        release(pay, 'ladder');
-        expect(document.activeElement).toBe(pay);
-    });
-
-    // Firefox brings a control's disabled state back on a reload or a Back without the cache: the hold would be gone and
-    // the button shut for good.
-    it('keeps Firefox from restoring the held state', () => {
-        const pay = button();
-
-        hold(pay, 'request');
-
-        expect(pay.getAttribute('autocomplete')).toBe('off');
+        expect(() => hold(pay, 'request', {label: 'Loading…'})).toThrow('swap failed');
+        expect(pay.disabled).toBe(true);
     });
 
     it('is exported from its own entry, which installs nothing', () => {
@@ -156,88 +126,9 @@ describe('hold', () => {
     });
 
     // One import path: ./hold has no side effects, which a third-party bundle (VHit's tracker) needs.
-    it('is exported from ./hold only, with nothing but hold, release and waitsToOpen', () => {
-        expect(Object.keys(entry).sort()).toEqual(['hold', 'release', 'waitsToOpen']);
-        expect('hold' in root || 'release' in root || 'waitsToOpen' in root || 'isHeld' in root).toBe(false);
-    });
-});
-
-describe('the opening mark', () => {
-    const printedHeld = '<button disabled data-held-by="ladder" data-busy-by="ladder" aria-busy="true">Pay</button>';
-
-    it('is written when the last reason lets go, not while another still holds', () => {
-        const pay = button(printedHeld);
-        hold(pay, 'captcha');
-
-        release(pay, 'ladder');
-        expect(pay.hasAttribute('data-opened')).toBe(false);
-
-        release(pay, 'captcha');
-        expect(pay.getAttribute('data-opened')).toBe('');
-    });
-
-    // A press waiter (a send, a report) holds a button the visitor could press until then.
-    it('is written when a hold finds the button open', () => {
-        const pay = button();
-
-        hold(pay, 'sending');
-
-        expect(pay.hasAttribute('data-opened')).toBe(true);
-    });
-
-    it('is not written by a hold on a button the page disabled', () => {
-        const pay = button('<button disabled>Pay</button>');
-
-        hold(pay, 'captcha');
-
-        expect(pay.hasAttribute('data-opened')).toBe(false);
-    });
-
-    it('is kept once the button is held again', () => {
-        const pay = button(printedHeld);
-        release(pay, 'ladder');
-
-        hold(pay, 'sending');
-
-        expect(pay.hasAttribute('data-opened')).toBe(true);
-    });
-});
-
-describe('waitsToOpen', () => {
-    it('holds for a button printed held', () => {
-        expect(waitsToOpen(button('<button disabled data-held-by="ladder">Pay</button>'))).toBe(true);
-    });
-
-    it('holds while another waiter joins the first wait', () => {
-        const pay = button('<button disabled data-held-by="ladder">Pay</button>');
-
-        hold(pay, 'captcha');
-        release(pay, 'ladder');
-
-        expect(waitsToOpen(pay)).toBe(true);
-    });
-
-    it('does not hold once the button opened and is held again, as by a send', () => {
-        const pay = button('<button disabled data-held-by="ladder">Pay</button>');
-        release(pay, 'ladder');
-
-        hold(pay, 'sending');
-
-        expect(waitsToOpen(pay)).toBe(false);
-    });
-
-    // A button printed open could be pressed: its first hold follows a press, or could have.
-    it('does not hold for a button held after it was printed open', () => {
-        const pay = button();
-
-        hold(pay, 'report');
-
-        expect(waitsToOpen(pay)).toBe(false);
-    });
-
-    it('does not hold for a button nothing ever held', () => {
-        expect(waitsToOpen(button())).toBe(false);
-        expect(waitsToOpen(button('<button disabled>Pay</button>'))).toBe(false);
+    it('is exported from ./hold only, with nothing but claim, hold and release', () => {
+        expect(Object.keys(entry).sort()).toEqual(['claim', 'hold', 'release']);
+        expect('hold' in root || 'release' in root || 'claim' in root || 'isHeld' in root).toBe(false);
     });
 });
 
@@ -425,5 +316,67 @@ describe('a hold\'s words', () => {
 
             expect(go.textContent).toBe('Checking…');
         });
+    });
+});
+
+describe('the status region', () => {
+    const page = (markup) => {
+        document.body.innerHTML = `<p role="status" data-hold-status></p>${markup}`;
+
+        return [document.querySelector('[data-hold-status]'), ...document.querySelectorAll('button')];
+    };
+
+    it('says an in-page wait\'s words, and clears them when it lets go', () => {
+        const [status, pay] = page('<button data-wait-for="ladder">Pay</button>');
+
+        hold(pay, 'ladder', {label: 'Please wait'});
+        expect(status.textContent).toBe('Please wait');
+
+        release(pay, 'ladder');
+        expect(status.textContent).toBe('');
+    });
+
+    it('says nothing for a hold the markup did not declare: a press\'s wait, as the send hold', () => {
+        const [status, pay] = page('<button data-wait-for="ladder">Pay</button>');
+
+        hold(pay, 'report', {words: true, label: 'Loading…'});
+
+        expect(status.textContent).toBe('');
+    });
+
+    it('says nothing for a quiet wait', () => {
+        const [status, pay] = page('<button data-wait-for="ladder">Pay</button>');
+
+        hold(pay, 'ladder', {busy: true});
+
+        expect(status.textContent).toBe('');
+    });
+
+    it('keeps what another wait said since', () => {
+        const [status, pay, sign] = page('<button data-wait-for="ladder">Pay</button><button data-wait-for="captcha">Sign in</button>');
+        hold(pay, 'ladder', {label: 'Please wait'});
+        hold(sign, 'captcha', {label: 'Checking…'});
+
+        release(pay, 'ladder');
+
+        expect(status.textContent).toBe('Checking…');
+    });
+
+    it('takes a reason\'s words back when it holds again without them', () => {
+        const [status, pay] = page('<button data-wait-for="captcha">Pay</button>');
+        hold(pay, 'captcha', {label: 'Checking…'});
+
+        hold(pay, 'captcha');
+
+        expect(status.textContent).toBe('');
+    });
+
+    it('does without a region', () => {
+        const pay = button();
+
+        hold(pay, 'ladder', {label: 'Please wait'});
+        release(pay, 'ladder');
+
+        expect(pay.innerHTML).toBe('Pay');
     });
 });

@@ -30,7 +30,7 @@ let pressedBackdrop = null;
 export const installUiBehaviours = once(() => {
     installOpeningPress();
     document.addEventListener('submit', confirmSubmit);
-    // After the confirm: a refused submit was never sent.
+    // After the confirm: a refused submit was never sent. It boots the page's holds too: the guard, the declared waits.
     installSendHold();
     document.addEventListener('change', checkAll);
     document.addEventListener('change', showOnChange);

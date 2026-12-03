@@ -28,6 +28,11 @@ function showPage({persisted}) {
     window.dispatchEvent(Object.assign(new Event('pageshow'), {persisted}));
 }
 
+/** Held on a guarded page, as installUiBehaviours() makes every page: aria-disabled, not native disabled. */
+function shut(button) {
+    return button.getAttribute('aria-disabled') === 'true' && !button.disabled;
+}
+
 function click(target, options = {}) {
     const event = new MouseEvent('click', {bubbles: true, cancelable: true, ...options});
 
@@ -37,6 +42,10 @@ function click(target, options = {}) {
 }
 
 describe('installUiBehaviours', () => {
+    it('guards the page\'s held buttons', () => {
+        expect(document.documentElement.hasAttribute('data-hold-guard')).toBe(true);
+    });
+
     it('adds no second set of listeners when called again', () => {
         installUiBehaviours();
         document.body.innerHTML = '<form data-confirm="Delete this ad?"><button>Delete</button></form>';
@@ -109,11 +118,11 @@ describe('the send hold', () => {
 
         expect(submit(button)).toBe(true);
         expect(document.querySelector('form').hasAttribute('data-submitting')).toBe(true);
-        expect(button.disabled).toBe(false);
+        expect(shut(button)).toBe(false);
         expect(submit(button)).toBe(false);
 
         vi.runAllTimers();
-        expect(button.disabled).toBe(true);
+        expect(shut(button)).toBe(true);
     });
 
     it('sends again once the page comes back from the back-forward cache, but not on a fresh show', () => {
@@ -125,10 +134,10 @@ describe('the send hold', () => {
 
         showPage({persisted: false});
         expect(submit(button)).toBe(false);
-        expect(button.disabled).toBe(true);
+        expect(shut(button)).toBe(true);
 
         showPage({persisted: true});
-        expect(button.disabled).toBe(false);
+        expect(shut(button)).toBe(false);
         expect(submit(button)).toBe(true);
     });
 
@@ -147,16 +156,16 @@ describe('the send hold', () => {
     it('holds every submit button quietly and gives the pressed one the page\'s waiting words', () => {
         vi.useFakeTimers();
         document.documentElement.dataset.waitingLabel = 'Loading…';
-        document.body.innerHTML = '<form data-submit-once><button>Pay by card</button><button>Pay with balance</button></form>';
+        document.body.innerHTML = '<form><button>Pay by card</button><button>Pay with balance</button></form>';
         const [card, balance] = document.querySelectorAll('button');
 
         submit(balance);
         vi.runAllTimers();
 
-        expect([card.disabled, balance.disabled]).toEqual([true, true]);
+        expect([shut(card), shut(balance)]).toEqual([true, true]);
         expect(balance.textContent).toBe('Loading…');
         expect(card.innerHTML).toBe('Pay by card');
-        expect([card.hasAttribute('aria-busy'), balance.hasAttribute('aria-busy')]).toEqual([false, false]);
+        expect([card.hasAttribute('data-busy-by'), balance.hasAttribute('data-busy-by')]).toEqual([false, false]);
     });
 
     it('brings the label back on a back-forward-cache return', () => {
@@ -174,7 +183,7 @@ describe('the send hold', () => {
 
     it('leaves a button that was already disabled as it was, through the return too', () => {
         vi.useFakeTimers();
-        document.body.innerHTML = '<form data-submit-once><button disabled>Short</button><button>Pay</button></form>';
+        document.body.innerHTML = '<form><button disabled>Short</button><button>Pay</button></form>';
         const [short, pay] = document.querySelectorAll('button');
         submit(pay);
         vi.runAllTimers();
@@ -182,40 +191,41 @@ describe('the send hold', () => {
         showPage({persisted: true});
 
         expect(short.disabled).toBe(true);
+        expect(short.hasAttribute('aria-disabled')).toBe(false);
         expect(short.hasAttribute('data-held-by')).toBe(false);
-        expect(pay.disabled).toBe(false);
+        expect(shut(pay)).toBe(false);
     });
 
     it('leaves the button idle when the confirm refuses the submit', () => {
         vi.useFakeTimers();
-        document.body.innerHTML = '<form data-submit-once data-confirm="Cancel your plan?"><button>Cancel</button></form>';
+        document.body.innerHTML = '<form data-confirm="Cancel your plan?"><button>Cancel</button></form>';
         vi.stubGlobal('confirm', () => false);
 
         submit(document.querySelector('button'));
         vi.runAllTimers();
 
-        expect(document.querySelector('button').disabled).toBe(false);
+        expect(shut(document.querySelector('button'))).toBe(false);
     });
 
     it('releases a button outside the form with data-submitting on a back-forward-cache return', () => {
         vi.useFakeTimers();
-        document.body.innerHTML = '<form id="pay" data-submit-once></form><button form="pay" data-waiting-label="Loading…">Pay</button>';
+        document.body.innerHTML = '<form id="pay"></form><button form="pay" data-waiting-label="Loading…">Pay</button>';
         const button = document.querySelector('button');
         submit(button);
         vi.runAllTimers();
-        expect(button.disabled).toBe(true);
+        expect(shut(button)).toBe(true);
         expect(button.textContent).toBe('Loading…');
 
         showPage({persisted: true});
 
-        expect(button.disabled).toBe(false);
+        expect(shut(button)).toBe(false);
         expect(button.innerHTML).toBe('Pay');
         expect(document.querySelector('form').hasAttribute('data-submitting')).toBe(false);
     });
 
     it('keeps another waiter\'s hold through the return', () => {
         vi.useFakeTimers();
-        document.body.innerHTML = '<form data-submit-once><button>Pay</button></form>';
+        document.body.innerHTML = '<form><button>Pay</button></form>';
         const button = document.querySelector('button');
         submit(button);
         vi.runAllTimers();
@@ -223,11 +233,11 @@ describe('the send hold', () => {
 
         showPage({persisted: true});
 
-        expect(button.disabled).toBe(true);
+        expect(shut(button)).toBe(true);
         expect(button.dataset.heldBy).toBe('captcha');
     });
 
-    it('holds every form, with data-submit-once or without', () => {
+    it('holds every form, with or without', () => {
         vi.useFakeTimers();
         document.body.innerHTML = '<form method="post"><button>Sign in</button></form>';
         const button = document.querySelector('button');
@@ -236,7 +246,7 @@ describe('the send hold', () => {
         expect(submit(button)).toBe(false);
         vi.runAllTimers();
 
-        expect(button.disabled).toBe(true);
+        expect(shut(button)).toBe(true);
     });
 
     it('lets a send whose answer keeps the page (a download) go after 5 seconds, marked on the form or the button', () => {
@@ -250,11 +260,11 @@ describe('the send hold', () => {
             expect(submit(button)).toBe(true);
             expect(submit(button)).toBe(false);
             vi.advanceTimersByTime(4_999);
-            expect(button.disabled).toBe(true);
+            expect(shut(button)).toBe(true);
             expect(button.textContent).toBe('Loading…');
 
             vi.advanceTimersByTime(1);
-            expect(button.disabled).toBe(false);
+            expect(shut(button)).toBe(false);
             expect(button.innerHTML).toBe('Download');
             expect(document.querySelector('form').hasAttribute('data-submitting')).toBe(false);
             expect(submit(button)).toBe(true);
@@ -271,7 +281,7 @@ describe('the send hold', () => {
 
         vi.advanceTimersByTime(5_000);
 
-        expect(button.disabled).toBe(true);
+        expect(shut(button)).toBe(true);
         expect(button.dataset.heldBy).toBe('captcha');
     });
 
@@ -286,10 +296,10 @@ describe('the send hold', () => {
         submit(button);
 
         vi.advanceTimersByTime(2_500);
-        expect(button.disabled).toBe(true);
+        expect(shut(button)).toBe(true);
 
         vi.advanceTimersByTime(2_500);
-        expect(button.disabled).toBe(false);
+        expect(shut(button)).toBe(false);
     });
 
     // A browser leaves image buttons out of form.elements (happy-dom keeps them): the test takes them out as a browser does.
@@ -302,7 +312,7 @@ describe('the send hold', () => {
         submit(document.querySelector('button'));
         vi.runAllTimers();
 
-        expect(document.querySelector('input').disabled).toBe(true);
+        expect(shut(document.querySelector('input'))).toBe(true);
     });
 
     // Disabled by its fieldset, the page's: never held, so never opened by the send's let-go. happy-dom does not apply a
@@ -317,7 +327,7 @@ describe('the send hold', () => {
         submit(save);
         vi.runAllTimers();
 
-        expect(save.disabled).toBe(true);
+        expect(shut(save)).toBe(true);
         expect(pay.hasAttribute('data-held-by')).toBe(false);
     });
 
@@ -332,7 +342,7 @@ describe('the send hold', () => {
         vi.runAllTimers();
 
         expect(save.textContent).toBe('Loading…');
-        expect(draft.disabled).toBe(true);
+        expect(shut(draft)).toBe(true);
         expect(draft.innerHTML).toBe('Draft');
     });
 
@@ -346,7 +356,7 @@ describe('the send hold', () => {
         expect(submit(button)).toBe(false);
         vi.runAllTimers();
 
-        expect(button.disabled).toBe(true);
+        expect(shut(button)).toBe(true);
     });
 
     it('leaves a submit that opens another tab alone, by the form\'s target or the button\'s', () => {
@@ -359,7 +369,7 @@ describe('the send hold', () => {
             expect(submit(button)).toBe(true);
             expect(submit(button)).toBe(true);
             vi.runAllTimers();
-            expect(button.disabled).toBe(false);
+            expect(shut(button)).toBe(false);
         }
     });
 
@@ -373,7 +383,7 @@ describe('the send hold', () => {
             submit(button);
             expect(submit(button)).toBe(true);
             vi.runAllTimers();
-            expect(button.disabled).toBe(false);
+            expect(shut(button)).toBe(false);
         }
     });
 
@@ -387,7 +397,7 @@ describe('the send hold', () => {
         expect(submit(null)).toBe(true);
         vi.runAllTimers();
 
-        expect(button.disabled).toBe(true);
+        expect(shut(button)).toBe(true);
     });
 
     // Chrome opens a Cmd, Ctrl or Shift press's answer in another tab or window: this page stays.
@@ -406,7 +416,7 @@ describe('the send hold', () => {
         vi.runAllTimers();
         window.removeEventListener('click', stop);
 
-        expect(button.disabled).toBe(false);
+        expect(shut(button)).toBe(false);
 
         // A press on the button's icon or label is the button's.
         document.body.innerHTML = '<form method="post"><button><span>Filter</span></button></form>';
@@ -416,7 +426,7 @@ describe('the send hold', () => {
         window.removeEventListener('click', stop);
         submit(labelled);
         vi.runAllTimers();
-        expect(labelled.disabled).toBe(false);
+        expect(shut(labelled)).toBe(false);
 
         // A plain press afterwards is held as ever.
         document.body.innerHTML = '<form method="post"><button>Filter</button></form>';
@@ -424,7 +434,7 @@ describe('the send hold', () => {
         button.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}));
         submit(button);
         vi.runAllTimers();
-        expect(button.disabled).toBe(true);
+        expect(shut(button)).toBe(true);
     });
 
     // A field named "method" or "target" hides form.method and form.target in a browser (happy-dom does not, so the
@@ -446,7 +456,7 @@ describe('the send hold', () => {
             submit(button);
             expect(submit(button)).toBe(true);
             vi.runAllTimers();
-            expect(button.disabled).toBe(false);
+            expect(shut(button)).toBe(false);
         }
     });
 
@@ -462,11 +472,24 @@ describe('the send hold', () => {
         vi.runAllTimers();
         document.removeEventListener('submit', sendItself);
 
-        expect(button.disabled).toBe(false);
+        expect(shut(button)).toBe(false);
         expect(document.querySelector('form').hasAttribute('data-submitting')).toBe(false);
         expect(submit(button)).toBe(true);
     });
+    // The page is on its way out, and the browser shows its own progress: nothing is said.
+    it('says nothing in the status region', () => {
+        vi.useFakeTimers();
+        document.documentElement.dataset.waitingLabel = 'Loading…';
+        document.body.innerHTML = '<p role="status" data-hold-status></p><form method="post"><button>Pay</button></form>';
+
+        submit(document.querySelector('button'));
+        vi.runAllTimers();
+
+        expect(document.querySelector('button').textContent).toBe('Loading…');
+        expect(document.querySelector('[data-hold-status]').textContent).toBe('');
+    });
 });
+
 
 function change(box) {
     box.dispatchEvent(new Event('change', {bubbles: true}));

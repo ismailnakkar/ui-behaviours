@@ -5,7 +5,7 @@ import {describe, expect, it} from 'vitest';
 const read = (path) => readFileSync(path, 'utf8');
 const css = () => read('src/spinner.css').replace(/\/\*[\s\S]*?\*\//g, '');
 
-const RING = ':where(button)[aria-busy="true"]::before {';
+const RING = ':where(button)[data-busy-by]::before {';
 
 /** The declarations of the block the selector opens. */
 const ring = () => {
@@ -23,7 +23,16 @@ describe('spinner.css', () => {
 
     it('turns in the text colour, once every 0.8s', () => {
         expect(ring()).toMatch(/border-top-color: currentColor;/);
-        expect(ring()).toMatch(/animation: .* 0\.8s linear infinite;/);
+        expect(ring()).toMatch(/animation: .*ui-behaviours-spin 0\.8s linear infinite;/);
+    });
+
+    // A wait shorter than a second needs no sign: for that second the ring takes no room and draws nothing.
+    it('shows after a second', () => {
+        const sheet = css();
+        const delay = sheet.slice(sheet.indexOf('@keyframes ui-behaviours-ring-delay'));
+
+        expect(ring()).toMatch(/animation: ui-behaviours-ring-delay 1s, /);
+        expect(delay).toMatch(/from,\s*to \{\s*width: 0;\s*margin-inline-end: 0;\s*border-width: 0;/);
     });
 
     // In a flex button it keeps its size, and a button with a gap of its own sets --spinner-gap: 0.
@@ -47,7 +56,7 @@ describe('spinner.css', () => {
         const sheet = css();
         const media = sheet.slice(sheet.indexOf('@media (prefers-reduced-motion: reduce)'));
 
-        expect(media).toMatch(/animation-duration: 1\.6s;/);
+        expect(media).toMatch(/animation-duration: 1s, 1\.6s;/);
     });
 
     it('is exported', () => {

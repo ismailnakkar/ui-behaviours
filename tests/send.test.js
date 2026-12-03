@@ -22,6 +22,11 @@ function submit(submitter) {
 }
 
 describe('@ismailnakkar/ui-behaviours/send', () => {
+    // A link island runs no installUiBehaviours(): the send hold boots its holds.
+    it('guards the page\'s held buttons', () => {
+        expect(document.documentElement.hasAttribute('data-hold-guard')).toBe(true);
+    });
+
     it('exports installSendHold and nothing else', () => {
         expect(Object.keys(entry)).toEqual(['installSendHold']);
     });
@@ -35,7 +40,7 @@ describe('@ismailnakkar/ui-behaviours/send', () => {
         expect(submit(button)).toBe(false);
         vi.runAllTimers();
 
-        expect(button.disabled).toBe(true);
+        expect(button.getAttribute('aria-disabled')).toBe('true');
         expect(button.dataset.heldBy).toBe('sending');
     });
 
@@ -47,6 +52,6 @@ describe('@ismailnakkar/ui-behaviours/send', () => {
 
         vi.advanceTimersByTime(5_000);
 
-        expect(button.disabled).toBe(false);
+        expect(button.hasAttribute('aria-disabled')).toBe(false);
     });
 });
