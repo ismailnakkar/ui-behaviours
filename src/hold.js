@@ -1,7 +1,7 @@
 /**
  * One way for every waiter to hold a button: the reasons holding it live on the button, so two waiters (the visit
  * ladder and the captcha, a form's send and a script) never overwrite each other, and a script that cannot import
- * this (laravel-captcha's widget) writes the same attributes by the same rules.
+ * this writes the same attributes by the same rules.
  *
  * - data-held-by: every reason holding the button; it is disabled while one does.
  * - data-busy-by: the held reasons that are working; aria-busy="true" (spinner.css's ring) while one is.
@@ -41,6 +41,14 @@ export function hold(button, reason, {busy = false, label} = {}) {
     }
 
     sync(button);
+}
+
+/**
+ * The reasons holding the button, newest last, as a fresh array: a waiter reads them to decide whether to join a wait
+ * already in progress, without knowing the attribute they live in.
+ */
+export function heldBy(button) {
+    return reasons(button, HELD);
 }
 
 /**

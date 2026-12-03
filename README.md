@@ -432,10 +432,22 @@ space-separated, so a script that cannot import the package writes the same attr
 may print them. The look of a held button is the app's own `:disabled` style, with the ring on top while it is busy:
 give every button that can wait a visible disabled style.
 
+`heldBy(button)` reads the reasons holding the button, newest last (an empty array when nothing holds it), so a waiter
+can decide whether to join a wait already in progress without reading the attribute itself: a script that only waits
+alongside another waiter holds the button only if one already does.
+
+```js
+import {heldBy, hold} from '@ismailnakkar/ui-behaviours/hold';
+
+if (heldBy(button).length > 0) {
+    hold(button, 'ads');    // keeps it shut until both waits are over
+}
+```
+
 ### The hold protocol
 
-A script that cannot import the package (laravel-captcha's widget) and a page that prints a held button follow these
-rules; `hold()` and `release()` are one way to keep them:
+A script that cannot import the package and a page that prints a held button follow these rules; `hold()` and
+`release()` are one way to keep them:
 
 - `data-held-by` lists every reason holding the button, `data-busy-by` the ones of them that are working,
   `data-label-by` the ones showing waiting words, newest last; reasons are single words, one space apart, and every busy
@@ -819,7 +831,7 @@ stylesheet does.
 | `installUiBehaviours()` | listens on the document for every behaviour above, opens the `data-open-on-load` dialogs, shows each stepper at the step it opens at and keeps each scrolling table's [scrollbar insets](#scrollbars); later calls do nothing |
 | `copyText(text)` | the copy buttons' clipboard write: resolves to `true` when the clipboard took the text, `false` where `navigator.clipboard` is absent (plain http) or refuses |
 | `installSendHold()`, from `@ismailnakkar/ui-behaviours/send` | the [send hold](#sending-a-form) alone, for a page that runs no `installUiBehaviours()`; the entry installs nothing until called, and later calls do nothing |
-| `hold(button, reason, {busy, label})`, `release(button, reason)`, from `@ismailnakkar/ui-behaviours/hold` | [hold a button](#holding-a-button) while something it waits for is pending; the entry installs nothing |
+| `hold(button, reason, {busy, label})`, `release(button, reason)`, `heldBy(button)`, from `@ismailnakkar/ui-behaviours/hold` | [hold a button](#holding-a-button) while something it waits for is pending, and read the reasons holding it; the entry installs nothing |
 | `post(url, body)` | `fetch()`es a `FormData` or `URLSearchParams` body to `url` as a POST that Laravel answers as an AJAX request; resolves to the `Response` |
 | `installRangePicker()`, from `@ismailnakkar/ui-behaviours/range-picker` | listens on the document for range pickers and writes those already on the page; later calls do nothing |
 | `@ismailnakkar/ui-behaviours/range-picker.css` | the range picker's [stylesheet](#styling-the-picker) |
@@ -904,6 +916,12 @@ test one opening on load, put its markup in place before installing, in a test f
 Run this package's suite with `npm test`: oxlint, then Vitest.
 
 ## Upgrading
+
+### From 0.14
+
+- Nothing breaks. New: `heldBy(button)` from `@ismailnakkar/ui-behaviours/hold` returns the reasons holding a button;
+  a script that read `data-held-by` by hand to ask that can call it instead.
+- Require `^0.15.0` where you call `heldBy()`.
 
 ### From 0.13
 

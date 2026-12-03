@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {afterEach, describe, expect, it} from 'vitest';
 import * as entry from '../src/hold.js';
-import {hold, release} from '../src/hold.js';
+import {heldBy, hold, release} from '../src/hold.js';
 import * as root from '../src/index.js';
 
 afterEach(() => {
@@ -156,9 +156,51 @@ describe('hold', () => {
     });
 
     // One import path: ./hold has no side effects, which a third-party bundle (VHit's tracker) needs.
-    it('is exported from ./hold only, with nothing but hold and release', () => {
-        expect(Object.keys(entry).sort()).toEqual(['hold', 'release']);
-        expect('hold' in root || 'release' in root || 'isHeld' in root).toBe(false);
+    it('is exported from ./hold only, with nothing but hold, release and heldBy', () => {
+        expect(Object.keys(entry).sort()).toEqual(['heldBy', 'hold', 'release']);
+        expect('hold' in root || 'release' in root || 'heldBy' in root || 'isHeld' in root).toBe(false);
+    });
+});
+
+describe('heldBy', () => {
+    it('is empty while nothing holds the button', () => {
+        expect(heldBy(button())).toEqual([]);
+    });
+
+    it('lists every reason holding the button, newest last', () => {
+        const pay = button();
+
+        hold(pay, 'ladder', {busy: true});
+        hold(pay, 'request');
+
+        expect(heldBy(pay)).toEqual(['ladder', 'request']);
+    });
+
+    it('drops a reason once it lets go', () => {
+        const pay = button();
+
+        hold(pay, 'ladder');
+        hold(pay, 'request');
+        release(pay, 'ladder');
+
+        expect(heldBy(pay)).toEqual(['request']);
+    });
+
+    it('reads the reasons a server or another script wrote', () => {
+        const pay = button('<button disabled data-held-by="captcha  ladder">Pay</button>');
+
+        expect(heldBy(pay)).toEqual(['captcha', 'ladder']);
+    });
+
+    // The caller owns the array: changing it must not touch the button.
+    it('gives a fresh array each time', () => {
+        const pay = button();
+
+        hold(pay, 'request');
+        heldBy(pay).push('ladder');
+
+        expect(heldBy(pay)).toEqual(['request']);
+        expect(pay.dataset.heldBy).toBe('request');
     });
 });
 

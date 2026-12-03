@@ -10,6 +10,12 @@ export function hold(
 ): void;
 
 /**
+ * The reasons holding the button, newest last; empty when nothing holds it. A fresh array each call. For a waiter that
+ * decides whether to join a wait already in progress (a script that waits only alongside another waiter).
+ */
+export function heldBy(button: HTMLButtonElement | HTMLInputElement): string[];
+
+/**
  * Lets `reason` go; the button opens once no reason holds it, and takes back the focus it had when held. Its own label
  * comes back once no labelled reason holds it.
  */
