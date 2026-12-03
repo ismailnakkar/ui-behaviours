@@ -8,23 +8,35 @@
  * - data-label-by: the held reasons that show waiting words, newest last. Meanwhile the idle label waits in the button:
  *   a <button>'s nodes in a <template data-idle-label> before the words, an input's value in data-idle-label. It comes
  *   back once the last of them lets go.
+ * - data-opened: the button has been open since the page loaded (written once, kept after), so a waiter can tell a
+ *   first wait, before any press was possible, from a hold after a press.
  */
-import {BUSY, HELD, isHeld, LABELLED, reasons} from './held.js';
+import {BUSY, HELD, isHeld, LABELLED, OPENED, reasons} from './held.js';
 
 const IDLE_LABEL = 'data-idle-label';
+// The page's waiting words, from the app's markup: on the button, its form or the page's <html>.
+const WAITING_LABEL = 'data-waiting-label';
 
 // Held buttons that had focus: a browser drops it from a disabled button, and a keyboard user would start over from the
 // top of the page once the button opens again.
 const hadFocus = new WeakSet();
 
 /**
- * Holds the button for `reason`: disabled, with the ring while `busy`, and `label`'s words in place of its own label.
- * Holding again moves it.
+ * Holds the button for `reason`: disabled, with the ring while `busy`, and words in place of its own label: `label`'s,
+ * or with `words` the page's (an explicit `label` wins). Holding again moves it.
  */
-export function hold(button, reason, {busy = false, label} = {}) {
+export function hold(button, reason, {busy = false, label, words = false} = {}) {
     if (button.ownerDocument.activeElement === button) {
         hadFocus.add(button);
     }
+
+    // A button this hold finds open could be pressed until now (a send or a report holds it after its press), so its
+    // first wait is over; a disabled one (printed held, or by the page) could not.
+    if (!isHeld(button) && !button.matches(':disabled')) {
+        markOpened(button);
+    }
+
+    label ??= words ? pageWords(button) : undefined;
 
     // Firefox brings a control's disabled state back on a reload or a Back without the cache, with no hold behind it.
     button.setAttribute('autocomplete', 'off');
@@ -44,11 +56,11 @@ export function hold(button, reason, {busy = false, label} = {}) {
 }
 
 /**
- * The reasons holding the button, newest last, as a fresh array: a waiter reads them to decide whether to join a wait
- * already in progress, without knowing the attribute they live in.
+ * Whether the button is held and has not been open since the page loaded: its first wait, before any press was
+ * possible. A waiter that only joins a first wait asks this; a button nothing holds is not waiting.
  */
-export function heldBy(button) {
-    return reasons(button, HELD);
+export function waitsToOpen(button) {
+    return isHeld(button) && !button.hasAttribute(OPENED);
 }
 
 /**
@@ -65,9 +77,28 @@ export function release(button, reason) {
     write(button, LABELLED, without(reasons(button, LABELLED), reason));
     sync(button);
 
-    if (!isHeld(button) && hadFocus.delete(button) && isUnfocused(button.ownerDocument)) {
+    if (isHeld(button)) {
+        return;
+    }
+
+    markOpened(button);
+
+    if (hadFocus.delete(button) && isUnfocused(button.ownerDocument)) {
         button.focus();
     }
+}
+
+function markOpened(button) {
+    button.setAttribute(OPENED, '');
+}
+
+// The closest data-waiting-label: the button's own, then its form's (a form="…" button outside it included), then the
+// page's on <html>. None: no words.
+function pageWords(button) {
+    const form = button.form;
+    const from = button.hasAttribute(WAITING_LABEL) || form === null || form.contains(button) ? button : form;
+
+    return from.closest(`[${WAITING_LABEL}]`)?.getAttribute(WAITING_LABEL);
 }
 
 function isUnfocused(document) {

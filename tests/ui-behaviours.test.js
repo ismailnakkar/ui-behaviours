@@ -159,39 +159,6 @@ describe('the send hold', () => {
         expect([card.hasAttribute('aria-busy'), balance.hasAttribute('aria-busy')]).toEqual([false, false]);
     });
 
-    it('takes the closest waiting words: the button\'s, then its form\'s, then the page\'s', () => {
-        vi.useFakeTimers();
-        document.documentElement.dataset.waitingLabel = 'Loading…';
-        const cases = {
-            '<form><button>Go</button></form>': 'Loading…',
-            '<form data-waiting-label="Uploading…"><button>Go</button></form>': 'Uploading…',
-            '<form data-waiting-label="Uploading…"><button data-waiting-label="Shortening…">Go</button></form>': 'Shortening…',
-            '<form id="upload" data-waiting-label="Uploading…"></form><button form="upload">Go</button>': 'Uploading…',
-        };
-
-        for (const [markup, words] of Object.entries(cases)) {
-            document.body.innerHTML = markup;
-            const button = document.querySelector('button');
-            submit(button);
-            vi.runAllTimers();
-
-            expect(button.textContent).toBe(words);
-        }
-    });
-
-    it('shows no words when the page prints none', () => {
-        vi.useFakeTimers();
-        document.body.innerHTML = '<form><button>Pay</button></form>';
-        const button = document.querySelector('button');
-
-        submit(button);
-        vi.runAllTimers();
-
-        expect(button.disabled).toBe(true);
-        expect(button.innerHTML).toBe('Pay');
-        expect(button.hasAttribute('data-label-by')).toBe(false);
-    });
-
     it('brings the label back on a back-forward-cache return', () => {
         vi.useFakeTimers();
         document.documentElement.dataset.waitingLabel = 'Loading…';

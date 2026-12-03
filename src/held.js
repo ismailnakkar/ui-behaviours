@@ -10,6 +10,9 @@ export const BUSY = 'data-busy-by';
 /** The held reasons that show waiting words, newest last; the idle label comes back once none is left. */
 export const LABELLED = 'data-label-by';
 
+/** Present once the button has been open since the page loaded: written once, kept after. */
+export const OPENED = 'data-opened';
+
 /** Whether any reason holds the button. */
 export function isHeld(button) {
     return reasons(button, HELD).length > 0;

@@ -13,8 +13,6 @@ const SENDING = 'sending';
 // KEPT_PAGE_MS and the next press posts.
 const KEEPS_PAGE = 'data-submit-keeps-page';
 const KEPT_PAGE_MS = 5000;
-// The words a sending button shows, from the app's markup: on the button, its form or the page's <html>.
-const WAITING_LABEL = 'data-waiting-label';
 
 /** A kept page's send, by form: its pending let-go. */
 const sendTimers = new WeakMap();
@@ -84,17 +82,9 @@ function holdButtons(form, pressed) {
     for (const button of buttons) {
         // :disabled, not .disabled: a disabled fieldset disables the button without setting it.
         if (!button.matches(':disabled') || isHeld(button)) {
-            hold(button, SENDING, button === working ? {label: waitingLabel(button)} : {});
+            hold(button, SENDING, {words: button === working});
         }
     }
-}
-
-// The closest data-waiting-label: the button's own, then its form's (a form="…" button outside it included), then the
-// page's on <html>. None: no words.
-function waitingLabel(button) {
-    const from = button.hasAttribute(WAITING_LABEL) || button.form.contains(button) ? button : button.form;
-
-    return from.closest(`[${WAITING_LABEL}]`)?.getAttribute(WAITING_LABEL);
 }
 
 // A page back from the back-forward cache (Back from a payment page) may send its forms again.

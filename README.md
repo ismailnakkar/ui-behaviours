@@ -137,7 +137,8 @@ from a provider's page) drops the mark and releases the buttons, with their own 
 
 The words come from the closest `data-waiting-label`: the pressed button's, then its form's (for a `form="…"` button
 outside it too), then `<html>`'s. Print the general one on `<html>` and override it where a send does something
-particular; with none anywhere, the button keeps its label. An image button (`type="image"`) shows no words.
+particular; with none anywhere, the button keeps its label. An empty one (`data-waiting-label=""`) stops the
+search there and shows no words, for a form whose button shows its own waiting look. An image button (`type="image"`) shows no words.
 
 ```blade
 <form method="POST" action="/upload" enctype="multipart/form-data" data-waiting-label="{{ __('Uploading…') }}">
@@ -406,8 +407,8 @@ form's send and a page script) never undo each other: the button opens when the 
 ```js
 import {hold, release} from '@ismailnakkar/ui-behaviours/hold';
 
-// disabled, showing the closest waiting words (the button's, its form's or the page's)
-hold(button, 'request', {label: button.closest('[data-waiting-label]')?.dataset.waitingLabel});
+// disabled, showing the page's waiting words (the button's, its form's or <html>'s data-waiting-label)
+hold(button, 'request', {words: true});
 try {
     await post(form.action, new FormData(form));
 } finally {
@@ -415,12 +416,15 @@ try {
 }
 ```
 
-`hold(button, reason, {busy, label})` holds it for `reason`: disabled, and quiet by default. `busy: true` adds the
-[busy spinner](#busy-spinner)'s ring, for a check the button waits on before its first press (an ad-block check, a
-captcha loading); a wait after a press or on the visitor stays quiet. `label`, a non-empty string from the app's markup,
-shows those words in place of the button's label (an `<input>`'s value); a later labelled hold replaces them, and they
-stay until the last labelled reason lets go, when the button's own label comes back. An image button gets no words.
-Holding again for the same reason moves it between busy and quiet, and without `label` takes its words away.
+`hold(button, reason, {busy, label, words})` holds it for `reason`: disabled, and quiet by default. `busy: true` adds
+the [busy spinner](#busy-spinner)'s ring, for a check the button waits on before its first press (an ad-block check, a
+captcha loading); a wait after a press or on the visitor stays quiet. `words: true` shows the page's waiting words in
+place of the button's label (an `<input>`'s value): the closest `data-waiting-label`, as the
+[send hold](#sending-a-form) finds it; none, or an empty one, keeps the button's label. `label`, a non-empty string
+from the app's markup, shows those words instead, and wins when both are given. A later labelled hold replaces the
+words, and they stay until the last labelled reason lets go, when the button's own label comes back. An image button
+gets no words. Holding again for the same reason moves it between busy and quiet, and without `label` or `words` takes
+its words away.
 `release(button, reason)` lets that reason go; a reason that does not hold the button changes nothing, so a button the
 page disabled stays disabled. A button that had focus when held gets it back once it opens (a browser drops focus from
 a disabled button), unless the visitor moved it meanwhile. A held button gets `autocomplete="off"`, so Firefox does not
@@ -432,17 +436,24 @@ space-separated, so a script that cannot import the package writes the same attr
 may print them. The look of a held button is the app's own `:disabled` style, with the ring on top while it is busy:
 give every button that can wait a visible disabled style.
 
-`heldBy(button)` reads the reasons holding the button, newest last (an empty array when nothing holds it), so a waiter
-can decide whether to join a wait already in progress without reading the attribute itself: a script that only waits
-alongside another waiter holds the button only if one already does.
+`waitsToOpen(button)` tells a button's first wait from a later one: it is `true` while the button is held and has not
+been open since the page loaded, so no press was possible yet. A button is marked `data-opened` the first time it is
+open: when its last reason lets go, or when a hold finds it open (a send or a report holds a button after its press).
+A button nothing holds is not waiting. A script that loads late and only joins a first wait asks it, so it never closes
+a button the visitor already had, or holds a press in flight:
 
 ```js
-import {heldBy, hold} from '@ismailnakkar/ui-behaviours/hold';
+import {hold, release, waitsToOpen} from '@ismailnakkar/ui-behaviours/hold';
 
-if (heldBy(button).length > 0) {
-    hold(button, 'ads');    // keeps it shut until both waits are over
+for (const button of document.querySelectorAll('button[data-ads-hold]')) {
+    if (waitsToOpen(button)) {
+        hold(button, 'ads', {busy: true, words: true});    // shut until the ads have run too
+    }
 }
 ```
+
+A first wait the page should count is printed with the button (`disabled data-held-by="ladder"`), as the protocol
+asks: a hold a script puts on a button printed open finds it open, so that button has been open.
 
 ### The hold protocol
 
@@ -466,6 +477,9 @@ A script that cannot import the package and a page that prints a held button fol
   <button disabled data-held-by="captcha" data-busy-by="captcha" data-label-by="captcha"
           aria-busy="true"><template data-idle-label>Sign in</template>Loading…</button>
   ```
+- `data-opened` (no value) marks a button that has been open since the page loaded: written when its last reason lets
+  go, and when a reason is added to a button that is neither held nor disabled; never removed. A button held and
+  without it is in its first wait.
 - Letting go of a reason that does not hold the button writes nothing.
 - One reason per waiter, named after what it waits for (`captcha`, `ladder`, `request`).
 - A page that prints `disabled` on a button a waiter will hold prints that waiter's reason with it
@@ -831,7 +845,7 @@ stylesheet does.
 | `installUiBehaviours()` | listens on the document for every behaviour above, opens the `data-open-on-load` dialogs, shows each stepper at the step it opens at and keeps each scrolling table's [scrollbar insets](#scrollbars); later calls do nothing |
 | `copyText(text)` | the copy buttons' clipboard write: resolves to `true` when the clipboard took the text, `false` where `navigator.clipboard` is absent (plain http) or refuses |
 | `installSendHold()`, from `@ismailnakkar/ui-behaviours/send` | the [send hold](#sending-a-form) alone, for a page that runs no `installUiBehaviours()`; the entry installs nothing until called, and later calls do nothing |
-| `hold(button, reason, {busy, label})`, `release(button, reason)`, `heldBy(button)`, from `@ismailnakkar/ui-behaviours/hold` | [hold a button](#holding-a-button) while something it waits for is pending, and read the reasons holding it; the entry installs nothing |
+| `hold(button, reason, {busy, label, words})`, `release(button, reason)`, `waitsToOpen(button)`, from `@ismailnakkar/ui-behaviours/hold` | [hold a button](#holding-a-button) while something it waits for is pending, and ask whether it is still in its first wait; the entry installs nothing |
 | `post(url, body)` | `fetch()`es a `FormData` or `URLSearchParams` body to `url` as a POST that Laravel answers as an AJAX request; resolves to the `Response` |
 | `installRangePicker()`, from `@ismailnakkar/ui-behaviours/range-picker` | listens on the document for range pickers and writes those already on the page; later calls do nothing |
 | `@ismailnakkar/ui-behaviours/range-picker.css` | the range picker's [stylesheet](#styling-the-picker) |
@@ -916,6 +930,21 @@ test one opening on load, put its markup in place before installing, in a test f
 Run this package's suite with `npm test`: oxlint, then Vitest.
 
 ## Upgrading
+
+### From 0.15
+
+- `heldBy()` is gone from `@ismailnakkar/ui-behaviours/hold`. A script that read the reasons to decide whether to join a
+  wait calls `waitsToOpen(button)` instead (held, and not open since the page loaded); one that needs the reasons reads
+  `data-held-by`.
+- New: `hold(button, reason, {words: true})` shows the page's waiting words (the closest `data-waiting-label`), so a
+  script drops its own lookup; and the hold protocol's `data-opened` mark, read by `waitsToOpen()`. A script that writes
+  the protocol by hand, or bundles an older `hold()`, writes `data-opened` by the protocol's rule; until it does, a
+  button only it opened and holds again reads as still in its first wait.
+- Switch a script to `waitsToOpen()` last. A button an older `hold()` opened and held again after its press reads as a
+  first wait, so the script would join that hold and close the button the press is waiting to click again. Move every
+  other waiter on its pages to `^0.16.0` first (a script that bundles `hold()`, the app's own bundle for the send hold),
+  deploy them, and let cached copies of them expire.
+- Require `^0.16.0` where you pass `words` or call `waitsToOpen()`.
 
 ### From 0.14
 

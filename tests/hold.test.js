@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {afterEach, describe, expect, it} from 'vitest';
 import * as entry from '../src/hold.js';
-import {heldBy, hold, release} from '../src/hold.js';
+import {hold, release, waitsToOpen} from '../src/hold.js';
 import * as root from '../src/index.js';
 
 afterEach(() => {
@@ -156,51 +156,88 @@ describe('hold', () => {
     });
 
     // One import path: ./hold has no side effects, which a third-party bundle (VHit's tracker) needs.
-    it('is exported from ./hold only, with nothing but hold, release and heldBy', () => {
-        expect(Object.keys(entry).sort()).toEqual(['heldBy', 'hold', 'release']);
-        expect('hold' in root || 'release' in root || 'heldBy' in root || 'isHeld' in root).toBe(false);
+    it('is exported from ./hold only, with nothing but hold, release and waitsToOpen', () => {
+        expect(Object.keys(entry).sort()).toEqual(['hold', 'release', 'waitsToOpen']);
+        expect('hold' in root || 'release' in root || 'waitsToOpen' in root || 'isHeld' in root).toBe(false);
     });
 });
 
-describe('heldBy', () => {
-    it('is empty while nothing holds the button', () => {
-        expect(heldBy(button())).toEqual([]);
+describe('the opening mark', () => {
+    const printedHeld = '<button disabled data-held-by="ladder" data-busy-by="ladder" aria-busy="true">Pay</button>';
+
+    it('is written when the last reason lets go, not while another still holds', () => {
+        const pay = button(printedHeld);
+        hold(pay, 'captcha');
+
+        release(pay, 'ladder');
+        expect(pay.hasAttribute('data-opened')).toBe(false);
+
+        release(pay, 'captcha');
+        expect(pay.getAttribute('data-opened')).toBe('');
     });
 
-    it('lists every reason holding the button, newest last', () => {
+    // A press waiter (a send, a report) holds a button the visitor could press until then.
+    it('is written when a hold finds the button open', () => {
         const pay = button();
 
-        hold(pay, 'ladder', {busy: true});
-        hold(pay, 'request');
+        hold(pay, 'sending');
 
-        expect(heldBy(pay)).toEqual(['ladder', 'request']);
+        expect(pay.hasAttribute('data-opened')).toBe(true);
     });
 
-    it('drops a reason once it lets go', () => {
-        const pay = button();
+    it('is not written by a hold on a button the page disabled', () => {
+        const pay = button('<button disabled>Pay</button>');
 
-        hold(pay, 'ladder');
-        hold(pay, 'request');
+        hold(pay, 'captcha');
+
+        expect(pay.hasAttribute('data-opened')).toBe(false);
+    });
+
+    it('is kept once the button is held again', () => {
+        const pay = button(printedHeld);
         release(pay, 'ladder');
 
-        expect(heldBy(pay)).toEqual(['request']);
+        hold(pay, 'sending');
+
+        expect(pay.hasAttribute('data-opened')).toBe(true);
+    });
+});
+
+describe('waitsToOpen', () => {
+    it('holds for a button printed held', () => {
+        expect(waitsToOpen(button('<button disabled data-held-by="ladder">Pay</button>'))).toBe(true);
     });
 
-    it('reads the reasons a server or another script wrote', () => {
-        const pay = button('<button disabled data-held-by="captcha  ladder">Pay</button>');
+    it('holds while another waiter joins the first wait', () => {
+        const pay = button('<button disabled data-held-by="ladder">Pay</button>');
 
-        expect(heldBy(pay)).toEqual(['captcha', 'ladder']);
+        hold(pay, 'captcha');
+        release(pay, 'ladder');
+
+        expect(waitsToOpen(pay)).toBe(true);
     });
 
-    // The caller owns the array: changing it must not touch the button.
-    it('gives a fresh array each time', () => {
+    it('does not hold once the button opened and is held again, as by a send', () => {
+        const pay = button('<button disabled data-held-by="ladder">Pay</button>');
+        release(pay, 'ladder');
+
+        hold(pay, 'sending');
+
+        expect(waitsToOpen(pay)).toBe(false);
+    });
+
+    // A button printed open could be pressed: its first hold follows a press, or could have.
+    it('does not hold for a button held after it was printed open', () => {
         const pay = button();
 
-        hold(pay, 'request');
-        heldBy(pay).push('ladder');
+        hold(pay, 'report');
 
-        expect(heldBy(pay)).toEqual(['request']);
-        expect(pay.dataset.heldBy).toBe('request');
+        expect(waitsToOpen(pay)).toBe(false);
+    });
+
+    it('does not hold for a button nothing ever held', () => {
+        expect(waitsToOpen(button())).toBe(false);
+        expect(waitsToOpen(button('<button disabled>Pay</button>'))).toBe(false);
     });
 });
 
@@ -322,7 +359,7 @@ describe('a hold\'s words', () => {
         expect(input.hasAttribute('data-idle-label')).toBe(false);
     });
 
-    // laravel-captcha's widget writes the words by hand, by the same rule.
+    // Server markup or another copy of the protocol may have written the words first.
     it('follows words another script wrote', () => {
         const pay = button('<button disabled data-held-by="captcha" data-label-by="captcha"><template data-idle-label>Pay</template>Loading…</button>');
 
@@ -333,5 +370,60 @@ describe('a hold\'s words', () => {
         release(pay, 'captcha');
         release(pay, 'sending');
         expect(pay.innerHTML).toBe('Pay');
+    });
+
+    describe('the page\'s words', () => {
+        afterEach(() => {
+            document.documentElement.removeAttribute('data-waiting-label');
+        });
+
+        it('takes the closest data-waiting-label: the button\'s, then its form\'s, then <html>\'s', () => {
+            document.documentElement.dataset.waitingLabel = 'Loading…';
+            const cases = {
+                '<button>Go</button>': 'Loading…',
+                '<form data-waiting-label="Uploading…"><button>Go</button></form>': 'Uploading…',
+                '<form data-waiting-label="Uploading…"><button data-waiting-label="Shortening…">Go</button></form>': 'Shortening…',
+                '<form id="upload" data-waiting-label="Uploading…"></form><button form="upload">Go</button>': 'Uploading…',
+            };
+
+            for (const [markup, words] of Object.entries(cases)) {
+                const go = button(markup);
+
+                hold(go, 'request', {words: true});
+
+                expect(go.textContent).toBe(words);
+                expect(go.dataset.labelBy).toBe('request');
+            }
+        });
+
+        it('shows no words where the page prints none', () => {
+            const go = button('<button>Go</button>');
+
+            hold(go, 'request', {words: true});
+
+            expect(go.disabled).toBe(true);
+            expect(go.innerHTML).toBe('Go');
+            expect(go.hasAttribute('data-label-by')).toBe(false);
+        });
+
+        it('shows no words where the closest one is empty, though <html> has some', () => {
+            document.documentElement.dataset.waitingLabel = 'Loading…';
+            const go = button('<form data-waiting-label=""><button>Go</button></form>');
+
+            hold(go, 'request', {words: true});
+
+            expect(go.disabled).toBe(true);
+            expect(go.innerHTML).toBe('Go');
+            expect(go.hasAttribute('data-label-by')).toBe(false);
+        });
+
+        it('gives way to a label given with it', () => {
+            document.documentElement.dataset.waitingLabel = 'Loading…';
+            const go = button('<button>Go</button>');
+
+            hold(go, 'request', {label: 'Checking…', words: true});
+
+            expect(go.textContent).toBe('Checking…');
+        });
     });
 });
