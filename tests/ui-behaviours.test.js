@@ -1,6 +1,6 @@
 import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 import {copyText, installUiBehaviours, post} from '../src/index.js';
-import {hold} from '../src/hold.js';
+import {hold, release} from '../src/hold.js';
 
 // The listeners sit on the document and outlive each test's markup: install once.
 beforeAll(() => {
@@ -153,7 +153,8 @@ describe('the send hold', () => {
         expect(submit(button)).toBe(false);
     });
 
-    it('holds every submit button quietly and gives the pressed one the page\'s waiting words', () => {
+    // 2.0: the pressed button works (it sends), so it shows the ring beside its words; the others are only shut.
+    it('holds every submit button and gives the pressed one the ring and the page\'s waiting words', () => {
         vi.useFakeTimers();
         document.documentElement.dataset.waitingLabel = 'Loading…';
         document.body.innerHTML = '<form><button>Pay by card</button><button>Pay with balance</button></form>';
@@ -165,7 +166,150 @@ describe('the send hold', () => {
         expect([shut(card), shut(balance)]).toEqual([true, true]);
         expect(balance.textContent).toBe('Loading…');
         expect(card.innerHTML).toBe('Pay by card');
-        expect([card.hasAttribute('data-busy-by'), balance.hasAttribute('data-busy-by')]).toEqual([false, false]);
+        expect([card.hasAttribute('data-busy-by'), balance.dataset.busyBy]).toEqual([false, 'sending']);
+    });
+
+    // A send answered within the second (the next page loads) never flashes a ring or words.
+    it('shuts the pressed button at once with its own label, and shows the ring and the words together a second later', () => {
+        vi.useFakeTimers();
+        document.documentElement.dataset.waitingLabel = 'Loading…';
+        document.body.innerHTML = '<form><button>Pay</button></form>';
+        const button = document.querySelector('button');
+        submit(button);
+
+        vi.advanceTimersByTime(999);
+        expect(shut(button)).toBe(true);
+        expect([button.innerHTML, button.hasAttribute('data-busy-by')]).toEqual(['Pay', false]);
+
+        vi.advanceTimersByTime(1);
+        expect([button.textContent, button.dataset.busyBy]).toEqual(['Loading…', 'sending']);
+    });
+
+    // A tracker's report holds the press first, lets go and sends it again (VHit): the second counts from the visitor's
+    // press, not from each wait, so the send never shuts the button with its own label for a second time.
+    describe('after a report that hands the press on', () => {
+        /** A press by the visitor: only the browser makes a trusted click, which happy-dom never marks. */
+        const press = (button) => {
+            button.addEventListener('click', (event) => event.preventDefault(), {once: true});
+            button.dispatchEvent(Object.defineProperty(
+                new MouseEvent('click', {bubbles: true, cancelable: true}), 'isTrusted', {value: true},
+            ));
+        };
+
+        const report = (button, ms) => {
+            press(button);
+            hold(button, 'report', {busy: true, waitingLabel: true, afterPress: true});
+            vi.advanceTimersByTime(ms);
+            release(button, 'report');
+        };
+
+        it('shows the send\'s ring and words at once when the report outlasted the second', () => {
+            vi.useFakeTimers();
+            document.documentElement.dataset.waitingLabel = 'Loading…';
+            document.body.innerHTML = '<form><button>Get link</button></form>';
+            const button = document.querySelector('button');
+            report(button, 1500);
+
+            submit(button);
+            vi.advanceTimersByTime(1);
+
+            expect(shut(button)).toBe(true);
+            expect([button.textContent, button.dataset.busyBy]).toEqual(['Loading…', 'sending']);
+        });
+
+        it('shows them at the end of the press\'s second when the report came back within it', () => {
+            vi.useFakeTimers();
+            document.documentElement.dataset.waitingLabel = 'Loading…';
+            document.body.innerHTML = '<form><button>Get link</button></form>';
+            const button = document.querySelector('button');
+            report(button, 300);
+            submit(button);
+
+            vi.advanceTimersByTime(699);
+            expect([button.innerHTML, button.hasAttribute('data-busy-by')]).toEqual(['Get link', false]);
+
+            vi.advanceTimersByTime(1);
+            expect([button.textContent, button.dataset.busyBy]).toEqual(['Loading…', 'sending']);
+        });
+
+        // VHit sends the press on with el.click() once its report is back: a script's click, never the visitor's.
+        it('does not count a new second from the report\'s own click that sends the press on', () => {
+            vi.useFakeTimers();
+            document.documentElement.dataset.waitingLabel = 'Loading…';
+            document.body.innerHTML = '<form><button>Get link</button></form>';
+            const button = document.querySelector('button');
+            report(button, 300);
+            button.addEventListener('click', (event) => event.preventDefault(), {once: true});
+            button.click();
+            submit(button);
+
+            vi.advanceTimersByTime(700);
+            expect([button.textContent, button.dataset.busyBy]).toEqual(['Loading…', 'sending']);
+        });
+
+        it('counts a new second from a new press', () => {
+            vi.useFakeTimers();
+            document.documentElement.dataset.waitingLabel = 'Loading…';
+            document.body.innerHTML = '<form><button>Get link</button></form>';
+            const button = document.querySelector('button');
+            report(button, 300);
+            vi.advanceTimersByTime(5000);
+
+            press(button);
+            submit(button);
+            vi.advanceTimersByTime(999);
+            expect([button.innerHTML, button.hasAttribute('data-busy-by')]).toEqual(['Get link', false]);
+
+            vi.advanceTimersByTime(1);
+            expect(button.dataset.busyBy).toBe('sending');
+        });
+    });
+
+    // confirm() blocks the page while the visitor reads it: the OK, not the first click, is the press the second counts
+    // from, so a send answered soon after it flashes nothing.
+    it('counts the second from the confirm\'s OK, not from the press that asked it', () => {
+        vi.useFakeTimers();
+        document.documentElement.dataset.waitingLabel = 'Loading…';
+        document.body.innerHTML = '<form data-confirm="Delete this ad?"><button>Delete</button></form>';
+        const button = document.querySelector('button');
+        vi.stubGlobal('confirm', () => {
+            vi.advanceTimersByTime(4000);
+
+            return true;
+        });
+        button.addEventListener('click', (event) => event.preventDefault(), {once: true});
+        button.dispatchEvent(Object.defineProperty(
+            new MouseEvent('click', {bubbles: true, cancelable: true}), 'isTrusted', {value: true},
+        ));
+        submit(button);
+
+        vi.advanceTimersByTime(999);
+        expect([shut(button), button.innerHTML, button.hasAttribute('data-busy-by')]).toEqual([true, 'Delete', false]);
+
+        vi.advanceTimersByTime(1);
+        expect([button.textContent, button.dataset.busyBy]).toEqual(['Loading…', 'sending']);
+        vi.unstubAllGlobals();
+    });
+
+    it('takes the ring and the words away on a back-forward-cache return, within the second or after it', () => {
+        vi.useFakeTimers();
+        document.documentElement.dataset.waitingLabel = 'Loading…';
+        document.body.innerHTML = '<form><button>Pay</button></form><form><button>Save</button></form>';
+        const [pay, save] = document.querySelectorAll('button');
+        submit(pay);
+        vi.advanceTimersByTime(1000);
+        save.form.dispatchEvent(new SubmitEvent('submit', {bubbles: true, cancelable: true, submitter: save}));
+        vi.advanceTimersByTime(500);
+
+        showPage({persisted: true});
+        vi.advanceTimersByTime(1000);
+
+        for (const button of [pay, save]) {
+            expect(shut(button)).toBe(false);
+            expect(button.hasAttribute('data-busy-by')).toBe(false);
+            expect(button.hasAttribute('data-label-by')).toBe(false);
+        }
+        expect([pay.innerHTML, save.innerHTML]).toEqual(['Pay', 'Save']);
     });
 
     it('brings the label back on a back-forward-cache return', () => {
@@ -332,7 +476,7 @@ describe('the send hold', () => {
     });
 
     // requestSubmit() with no button (data-submit-on-change, a script): the form's first button shows the words.
-    it('gives the form\'s first submit button the words on a send with no submitter', () => {
+    it('gives the form\'s first submit button the ring and the words on a send with no submitter', () => {
         vi.useFakeTimers();
         document.documentElement.dataset.waitingLabel = 'Loading…';
         document.body.innerHTML = '<form method="post"><button>Save</button><button name="draft">Draft</button></form>';
@@ -342,8 +486,10 @@ describe('the send hold', () => {
         vi.runAllTimers();
 
         expect(save.textContent).toBe('Loading…');
+        expect(save.dataset.busyBy).toBe('sending');
         expect(shut(draft)).toBe(true);
         expect(draft.innerHTML).toBe('Draft');
+        expect(draft.hasAttribute('data-busy-by')).toBe(false);
     });
 
     // 0.13 dropped the opt-out: data-submit-keeps-page is how a send lets go.

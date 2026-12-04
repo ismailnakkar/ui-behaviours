@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {declared, hold, onceOpen, release} from '../src/hold.js';
+import {claim, declared, hold, onceOpen, release} from '../src/hold.js';
 
 // The hold protocol's conformance suite (README, "The hold protocol"): frozen from 1.0, so the attribute names are
 // literal strings here, never the source's constants, and each rule a hand-written copy must keep is pinned on what a
@@ -131,6 +131,31 @@ describe('the hold protocol', () => {
         await new Promise((resolve) => setTimeout(resolve));
 
         expect(opened).toBe(true);
+    });
+
+    // A server prints a button shut with its waiting look already on (a captcha loading), so its ready label never
+    // shows before the script runs. Whoever lets go, its waiter or the 5 s let-go, the label is back and the ring gone.
+    it('adopts a button printed with its ring and words, and gives the label back however the wait lets go', () => {
+        vi.useFakeTimers();
+        const printed = '<button disabled data-wait-for="captcha" data-busy-by="captcha" data-label-by="captcha">'
+            + '<template data-idle-label>Sign <b>up</b></template>Loading…</button>';
+        document.body.innerHTML = printed + printed.replaceAll('captcha', 'ads');
+        const [claimed, unclaimed] = document.querySelectorAll('button');
+
+        expect(claim('captcha')).toEqual([claimed]);
+        expect([claimed.disabled, claimed.textContent]).toEqual([true, 'Loading…']);
+        expect(unclaimed.getAttribute('data-held-by')).toBe('ads');
+
+        release(claimed, 'captcha');
+        vi.advanceTimersByTime(5_000);
+
+        for (const button of [claimed, unclaimed]) {
+            expect(button.innerHTML).toBe('Sign <b>up</b>');
+            expect(button.disabled).toBe(false);
+            expect(button.hasAttribute('data-busy-by')).toBe(false);
+            expect(button.hasAttribute('data-label-by')).toBe(false);
+        }
+        vi.useRealTimers();
     });
 
     it('reads a declared wait from data-wait-for alone, held or not', () => {

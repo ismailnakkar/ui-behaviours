@@ -36,7 +36,10 @@ export function declaredFor(within, name) {
     return [...within.querySelectorAll(DECLARED)].filter((button) => isDeclared(button, name));
 }
 
-/** Holds every declared wait no copy has taken up yet, quietly, by its name. The unclaimed ones let go 5 s later. */
+/**
+ * Holds every declared wait no copy has taken up yet, by its name, in the look it was printed with: the waiter sets
+ * its own. The unclaimed ones let go 5 s later.
+ */
 export function adoptDeclaredWaits(document) {
     const fresh = [...document.querySelectorAll(DECLARED)].filter((button) => !button.hasAttribute(ADOPTED));
 

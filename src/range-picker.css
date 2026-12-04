@@ -18,7 +18,7 @@
     --range-picker-on-accent-color: #fff;
     --range-picker-selected-background: #eef1ff;
     --range-picker-band-color: #2f48d4;
-    --range-picker-disabled-color: #aeb5c6;
+    --range-picker-disabled-opacity: var(--disabled-opacity, 0.6);
     --range-picker-radius: 0.75rem;
     --range-picker-control-radius: 0.5rem;
     --range-picker-padding: 1.25rem;
@@ -182,9 +182,16 @@
     outline-offset: 2px;
 }
 
-[data-range-picker] calendar-range::part(disabled) {
-    opacity: 0.35;
-    cursor: default;
+/*
+ * A shut arrow (no month that way) takes the app's one disabled look: its own colours dimmed, and the pointer changes
+ * nothing. Cally marks it by a part, not a state, so the hover is undone here rather than left out.
+ */
+[data-range-picker] calendar-range::part(disabled),
+[data-range-picker] calendar-range::part(disabled):hover {
+    background: var(--range-picker-background);
+    color: var(--range-picker-arrow-color, var(--range-picker-muted-color));
+    opacity: var(--range-picker-disabled-opacity);
+    cursor: not-allowed;
 }
 
 /* Read out, not shown: the year select's label slot. */
@@ -245,7 +252,7 @@
     color: var(--range-picker-text-color);
 }
 
-[data-range-picker] calendar-month::part(day):hover {
+[data-range-picker] calendar-month::part(day):enabled:hover {
     background: var(--range-picker-hover-background);
 }
 
@@ -286,38 +293,25 @@
 }
 
 /*
- * A picked day keeps its own ground under the pointer: the day's hover, a pseudo-class heavier than a part, would lay
- * the hover tint under the ends' text. A disabled picked day's rules below still win.
+ * A picked day keeps its own ground under the pointer: the day's hover would lay its tint under the ends' text, and
+ * these rules, as heavy and later, win. A shut day takes no hover at all.
  */
-[data-range-picker] calendar-month::part(range-inner):hover {
+[data-range-picker] calendar-month::part(range-inner):enabled:hover {
     background: var(--range-picker-band-background, var(--range-picker-selected-background));
 }
 
-[data-range-picker] calendar-month::part(range-start):hover,
-[data-range-picker] calendar-month::part(range-end):hover {
+[data-range-picker] calendar-month::part(range-start):enabled:hover,
+[data-range-picker] calendar-month::part(range-end):enabled:hover {
     background: var(--range-picker-accent-hover-color);
 }
 
 /*
- * Out of the calendar's bounds: Cally disables those days, with no part of their own. Picked days before the first day
- * (a preset wholly before it keeps its own days) are a grey range.
+ * Out of the calendar's bounds: Cally shuts those days natively, with no part of their own. They take the app's one
+ * disabled look: their own colours (a picked one's band or end too, a preset reaching before the first day) dimmed.
  */
-[data-range-picker] calendar-month::part(disabled) {
-    color: var(--range-picker-disabled-color);
-}
-
-[data-range-picker] calendar-month::part(range-inner):disabled,
-[data-range-picker] calendar-month::part(range-start):disabled,
-[data-range-picker] calendar-month::part(range-end):disabled {
-    opacity: 1;
-    background: var(--range-picker-disabled-band-background, var(--range-picker-border-color));
-    color: var(--range-picker-disabled-band-color, var(--range-picker-muted-color));
-}
-
-[data-range-picker] calendar-month::part(range-start):disabled,
-[data-range-picker] calendar-month::part(range-end):disabled {
-    background: var(--range-picker-disabled-end-background, var(--range-picker-control-border-color));
-    color: var(--range-picker-disabled-end-color, var(--range-picker-text-color));
+[data-range-picker] calendar-month::part(day):disabled {
+    opacity: var(--range-picker-disabled-opacity);
+    cursor: not-allowed;
 }
 
 .range-picker-months {

@@ -1,0 +1,17 @@
+/*
+ * The one disabled look (README, "Disabled look"): a shut button keeps its own colours, dimmed by one value, with the
+ * not-allowed cursor, the same for every button kind and every wait: native :disabled, and aria-disabled="true", which
+ * the hold writes on a guarded page. Buttons, inputs that are buttons, role="button", and any other control the app
+ * marks data-disabled-look (a pager's shut arrow). All of it in :where(): an app's rule on the same property wins, so a
+ * resting cursor: pointer needs the app's :not(:disabled, [aria-disabled="true"]) guard. Hover, focus and colours stay
+ * the app's: it keeps its own guard so a shut button never changes under the pointer.
+ */
+:where(
+    button,
+    input:is([type="button"], [type="submit"], [type="reset"], [type="image"]),
+    [role="button"],
+    [data-disabled-look]
+):where(:disabled, [aria-disabled="true"]) {
+    opacity: var(--disabled-opacity, 0.6);
+    cursor: not-allowed;
+}

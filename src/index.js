@@ -1,5 +1,6 @@
 import {closestTo, isCheckbox, isRadio, moveFocusTo, once} from './helpers.js';
 import {installOpeningPress, openByPress} from './opening-press.js';
+import {notePress} from './held.js';
 import {installScrollbarInsets} from './scrollbar.js';
 import {installSendHold} from './send.js';
 import {installSteps} from './steps.js';
@@ -102,13 +103,20 @@ function confirmSubmit(event) {
 
     const message = event.submitter?.dataset.confirm ?? event.target.dataset.confirm;
 
-    if (message && !confirm(message)) {
+    if (!message) {
+        return;
+    }
+
+    if (!confirm(message)) {
         event.preventDefault();
+    } else if (event.submitter) {
+        // The dialog blocked the page while the visitor read it: the OK is the press its send's second counts from.
+        notePress(event.submitter);
     }
 }
 
 // requestSubmit(), not submit(): the browser checks the fields, and data-confirm and the send's hold apply (with no
-// submitter, the form's first submit button shows the waiting words).
+// submitter, the form's first submit button shows the ring and the waiting words, a second later).
 function submitOnChange({target}) {
     if (target instanceof Element && target.hasAttribute('data-submit-on-change')) {
         target.form?.requestSubmit();

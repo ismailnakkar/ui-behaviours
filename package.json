@@ -1,7 +1,7 @@
 {
     "name": "@ismailnakkar/ui-behaviours",
-    "version": "1.1.0",
-    "description": "Page behaviours from plain HTML attributes (copy with a spoken result, confirm, submit once or on a change, buttons that wait for scripts, native dialogs, steps, show by a radio, checkbox or select, check all, autoselect, dismiss a banner, light-dismiss a details menu), a Laravel-ready post(), a date range picker over Cally with an optional stylesheet, an optional scrollbar stylesheet, and an optional busy spinner stylesheet.",
+    "version": "2.0.0",
+    "description": "Page behaviours from plain HTML attributes (copy with a spoken result, confirm, submit once or on a change, buttons that wait for scripts, native dialogs, steps, show by a radio, checkbox or select, check all, autoselect, dismiss a banner, light-dismiss a details menu), a Laravel-ready post(), a date range picker over Cally with an optional stylesheet, an optional scrollbar stylesheet, an optional busy spinner stylesheet and an optional disabled look stylesheet.",
     "keywords": [
         "clipboard",
         "dialog",
@@ -60,6 +60,10 @@
         "./spinner.css": {
             "types": "./src/spinner.d.css.ts",
             "default": "./src/spinner.css"
+        },
+        "./disabled.css": {
+            "types": "./src/disabled.d.css.ts",
+            "default": "./src/disabled.css"
         }
     },
     "files": [
@@ -69,7 +73,8 @@
         "./src/range-picker.js",
         "./src/range-picker.css",
         "./src/scrollbar.css",
-        "./src/spinner.css"
+        "./src/spinner.css",
+        "./src/disabled.css"
     ],
     "publishConfig": {
         "access": "public"

@@ -13,14 +13,16 @@ const STATUS = '[data-hold-status]';
 const said = new WeakMap();
 
 /**
- * Holds the button for `reason`: blocked, with the ring while `busy`, and words in place of its own label: `label`'s,
- * or with `words` the page's (an explicit `label` wins). A wait the markup declared (data-wait-for) says its words in
- * the page's status region too; a press's own wait (a report, a send) only changes the button, as the send hold does.
+ * Holds the button for `reason`: blocked, with the ring while `busy`, and words in place of its own label:
+ * `label`'s, or with `waitingLabel` the page's (an explicit `label` wins). With `afterPress`, a wait a press started,
+ * the ring and the words wait out the press's one second (held.js), however many waits hand it on, while the button is
+ * shut with its own label. A wait the markup declared (data-wait-for) says its words in the page's status region too;
+ * a press's own wait (a report, a send) only changes the button, as the send hold does.
  */
 export function hold(button, reason, options = {}) {
     const words = placeHold(button, reason, options);
 
-    // The same words again are not said again: a waiter moving between busy and quiet.
+    // The same words again are not said again: a waiter moving between busy and plain.
     if (words !== saidBy(button).get(reason)) {
         unsay(button, reason);
         sayDeclared(button, reason, words);

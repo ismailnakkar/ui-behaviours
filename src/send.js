@@ -4,7 +4,7 @@
  * page that runs no installUiBehaviours(): a closed link-page bundle.
  */
 import {closestTo, DIALOG, GET, NEW_TAB, once, submitMethod, submitTarget} from './helpers.js';
-import {isHeld, liftHold, placeHold} from './held.js';
+import {isHeld, liftHold, notePress, placeHold} from './held.js';
 import {adoptDeclaredWaits, guardHeldButtons} from './waits.js';
 
 const SUBMITTING = 'data-submitting';
@@ -25,14 +25,15 @@ export const installSendHold = once(() => {
     adoptDeclaredWaits(document);
     document.addEventListener('submit', submitOnce);
     // Capture: seen before any page listener cancels the press.
-    document.addEventListener('click', notePress, {capture: true});
+    document.addEventListener('click', notePresses, {capture: true});
     window.addEventListener('pageshow', releaseSubmitted);
 });
 
-// Every form: refuses a second submit, and holds the form's submit buttons (the pressed one with the waiting words)
-// one task later: the browser builds the form data after the submit event, and a submitter disabled in it would drop
-// its name and value. A send that leaves this page alone (a dialog's, another tab's) is left alone, and so is a submit
-// a later listener cancelled to send it itself, which the task-later check finds.
+// Every form: refuses a second submit, and holds the form's submit buttons (the pressed one with the ring and the
+// waiting words a second later) one task later: the browser builds the form data after the submit event, and a
+// submitter disabled in it would drop its name and value. A send that leaves this page alone (a dialog's, another
+// tab's) is left alone, and so is a submit a later listener cancelled to send it itself, which the task-later check
+// finds.
 function submitOnce(event) {
     const form = event.target;
 
@@ -72,13 +73,23 @@ function leavesAlone(form, submitter) {
 // The button last pressed with Cmd, Ctrl or Shift, which Chrome answers in another tab or window: this page stays.
 let pressedToAnotherTab = null;
 
-function notePress(event) {
+// Only the visitor's press is noted for its waits' second: a script's click (a tracker sending the press on after its
+// report) is part of the press already made.
+function notePresses(event) {
     // The button, not its icon or label that took the click.
-    pressedToAnotherTab = event.metaKey || event.ctrlKey || event.shiftKey ? closestTo(event, 'button, input') : null;
+    const button = closestTo(event, 'button, input');
+
+    pressedToAnotherTab = event.metaKey || event.ctrlKey || event.shiftKey ? button : null;
+
+    if (event.isTrusted && button !== null) {
+        notePress(button);
+    }
 }
 
-// A button already disabled by the page (and held by no one) stays the page's: it is never held, so never opened. All
-// are held quietly; the waiting words go on the pressed button, or the first one when a script sent the form.
+// A button already disabled by the page (and held by no one) stays the page's: it is never held, so never opened. The
+// pressed button, or the first one when a script sent the form, is the one working: it shows the ring beside the
+// waiting words, so they never read as a stall, a second after the press (held.js's press wait), so a send answered
+// sooner shows neither. The others are only shut.
 function holdButtons(form, pressed) {
     const buttons = submitButtons(form);
     const working = pressed ?? buttons[0];
@@ -86,8 +97,9 @@ function holdButtons(form, pressed) {
     for (const button of buttons) {
         // :disabled, not .disabled: a disabled fieldset disables the button without setting it.
         if (!button.matches(':disabled') || isHeld(button)) {
+            const sends = button === working;
             // Not hold(): the page is on its way out (the browser shows its own progress), so nothing is said.
-            placeHold(button, SENDING, {words: button === working});
+            placeHold(button, SENDING, {busy: sends, waitingLabel: sends, afterPress: true});
         }
     }
 }

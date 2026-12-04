@@ -35,18 +35,18 @@ import {installUiBehaviours} from '@ismailnakkar/ui-behaviours';
 installUiBehaviours();
 ```
 
-Every form's send now [holds](#holding-a-button) its submit buttons, so three things more are needed in every layout:
-give every button a visible held style, `[aria-disabled="true"]` beside `:disabled` (a Tailwind button has neither of
-its own); print the words a pressed button shows while its form sends on `<html>`, translated; and print one status
-region, where a wait's words are said to screen readers:
+Every form's send now [holds](#holding-a-button) its submit buttons, so four things more are needed in every layout:
+give the app one disabled look, shared by every button kind, on `[aria-disabled="true"]` beside `:disabled` (a
+Tailwind button has neither of its own): import the [disabled look](#disabled-look)'s `disabled.css`, or write the
+app's own rule; import the [busy spinner](#busy-spinner)'s `spinner.css`, whose ring the
+pressed button shows while its form sends (from a second after the press); print the words it shows beside the ring on
+`<html>`, translated; and print one status region, where a wait's words are said to screen readers:
 
 ```blade
 <html lang="{{ app()->getLocale() }}" data-waiting-label="{{ __('Loading…') }}">
 …
 <p role="status" data-hold-status class="sr-only"></p>
 ```
-
-Import the [busy spinner](#busy-spinner)'s `spinner.css` too where a button waits on a check before its first press.
 
 Then mark up the page:
 
@@ -118,9 +118,9 @@ a hidden element is out of the accessibility tree, and one that appears as it sp
 
 ### `data-confirm="question"`
 
-On a form, or on one of its submit buttons: the browser's `confirm()` asks that question, and only a yes submits. The
-pressed button's question wins over the form's, so buttons sharing a form ask their own; a button without one asks the
-form's. A submit the page already cancelled asks nothing.
+On a form, or on one of its submit buttons: the browser's `confirm()` asks that question, and only a yes submits (the
+send's second counts from that yes). The pressed button's question wins over the form's, so buttons sharing a form ask
+their own; a button without one asks the form's. A submit the page already cancelled asks nothing.
 
 ```html
 <form method="POST" action="/links/5" data-confirm="Delete this link?">…</form>
@@ -135,17 +135,20 @@ use GET is refused, so a double click on a payment button pays once. A GET form 
 so a newer submit by script (`data-submit-on-change`, `requestSubmit()` with no button) still goes and replaces the one
 loading; its buttons are held like any other form's, so a press or Enter waits for the page. One task later, once the
 browser has built the form data (the waiting words replace a submit input's `value`, which would go in its place), it
-[holds](#holding-a-button) the form's submit buttons (`form="…"` ones outside it too): shut and quiet (no ring, nothing
-said in the status region), the pressed one showing the waiting words in place of its label (the first one when a script
-sent the form with no button). A button the page had already disabled is left as it was. A page restored from the
-back-forward cache (Back from a provider's page) drops the mark and releases the buttons, with their own labels, so its
-forms send again.
+[holds](#holding-a-button) the form's submit buttons (`form="…"` ones outside it too): shut at once, with nothing said
+in the status region. The pressed one (the first one when a script sent the form with no button) is busy: it keeps its
+own label for a second, then shows the [busy spinner](#busy-spinner)'s ring and the waiting words together, in place
+of its label, so a send answered within the second (the next page loads) never shows either; the others keep their
+labels. A button the page had already disabled is left as it was. A page restored from the back-forward cache (Back
+from a provider's page) drops the mark and releases the buttons, with their own labels and no ring, so its forms send
+again.
 
 The words come from the closest `data-waiting-label`: the pressed button's, then its form's (for a `form="…"` button
 outside it too), then `<html>`'s. Print the general one on `<html>` and override it where a send does something
-particular; with none anywhere, the button keeps its label. An empty one (`data-waiting-label=""`) stops the search
-there and shows no words, for a form whose button shows its own waiting look. An image button (`type="image"`) shows no
-words.
+particular. With none anywhere, or an empty one (`data-waiting-label=""`, which stops the search there), the pressed
+button shows the ring beside its own label: the page invents no words. An image button (`type="image"`) shows no words.
+The ring is a `<button>`'s `::before`, which an `<input>` has none of: give a form that sends a `<button>`, so its words
+never show without the ring.
 
 ```blade
 <form method="POST" action="/upload" enctype="multipart/form-data" data-waiting-label="{{ __('Uploading…') }}">
@@ -419,8 +422,9 @@ form's send and a page script) never undo each other: the button opens when the 
 ```js
 import {hold, release} from '@ismailnakkar/ui-behaviours/hold';
 
-// shut, showing the page's waiting words (the button's, its form's or <html>'s data-waiting-label)
-hold(button, 'request', {words: true});
+// shut at once; a second later the ring and the page's waiting words (the button's, its form's or <html>'s
+// data-waiting-label), unless the answer came first
+hold(button, 'request', {busy: true, waitingLabel: true, afterPress: true});
 try {
     await post(form.action, new FormData(form));
 } finally {
@@ -428,21 +432,38 @@ try {
 }
 ```
 
-`hold(button, reason, {busy, label, words})` holds it for `reason`: shut, and quiet by default. `busy: true` adds
-the [busy spinner](#busy-spinner)'s ring, for a check the button waits on before its first press (an ad-block check, a
-captcha loading); a wait after a press or on the visitor stays quiet. `words: true` shows the page's waiting words in
-place of the button's label (an `<input>`'s value): the closest `data-waiting-label`, as the
-[send hold](#sending-a-form) finds it; none, or an empty one, keeps the button's label. `label`, a non-empty string
-from the app's markup, shows those words instead, and wins when both are given. A later labelled hold replaces the
-words, and they stay until the last labelled reason lets go, when the button's own label comes back. An image button
-gets no words. Holding again for the same reason moves it between busy and quiet, and without `label` or `words` takes
-its words away. The button is shut before the words are written, so a swap that fails leaves it shut. While words
-show, the button keeps its idle width: the first words set its inline `min-inline-size` to the width it had with its
-own label, and the label's return clears it, so shorter words never move the layout (longer ones still widen it). The
-hold owns that inline property while words show, so give a button's own minimum width in the stylesheet, not its
-`style`.
+`hold(button, reason, {busy, label, waitingLabel, afterPress})` holds it for `reason`: shut, and plain by default.
+`busy: true` adds the [busy spinner](#busy-spinner)'s ring, for a check the button waits on (an ad-block check, a
+captcha loading) or a send after its press (a page script's request, a tracker's report). A wait on the visitor (a
+captcha asking for its tick, a cooldown) or on a service that is down stays plain: shut, with its own label (or the
+app's countdown words) and no ring. Give words only with the ring, so they never read as a stall. `waitingLabel: true`
+shows the page's waiting words in place of the button's label (an `<input>`'s value): the closest `data-waiting-label`,
+as the [send hold](#sending-a-form) finds it; none, or an empty one, keeps the button's label beside the ring. `label`,
+a non-empty string from the app's markup, shows those words instead, and wins when both are given. A later labelled hold
+replaces the words, and they stay until the last labelled reason lets go, when the button's own label comes back. An
+image button gets no words. Holding again for the same reason moves it between busy and plain, and without `label` or
+`waitingLabel` takes its words away. The button is shut before the words are written, so a swap that fails leaves it
+shut.
+
+`afterPress: true` marks a wait the visitor's press started (a request, an upload, a report), as the send hold's is:
+the button is shut at once with its own label, and the ring and the words come together one second after the press,
+so an answer within that second shows neither and a quick press never flickers. The second is the press's, not each
+wait's: another after-press hold on the button within it, for the same reason (a script that words its progress) or
+another (a tracker's report, then the form's send), keeps it and shows its newest look when it ends; after it, the
+look changes at once. The press is the visitor's click on the button, which the page's boot (`installUiBehaviours()`
+or `installSendHold()`) notes, so a wait handed over after a release (a report that lets go and sends the press on)
+still counts from it; a wait no noted press started (a script's submit, a page that boots nothing) counts from its
+hold. A release within the second shows nothing. A wait before the press (a check, a captcha loading) leaves it out:
+its ring and words show at once.
+
+While words show, the button keeps its idle width: the first words set its inline `min-inline-size` to the width it had
+with its own label, and the label's return clears it, so shorter words never move the layout (longer ones still widen
+it). The hold owns that inline property while words show, so give a button's own minimum width in the stylesheet, not
+its `style`.
+
 `release(button, reason, {say})` lets that reason go; a reason that does not hold the button changes nothing, and says
-nothing, so a button the page disabled stays disabled.
+nothing, so a button the page disabled stays disabled. The last release opens the button before its label comes back,
+so a label swap that fails leaves it open, never shut for good.
 
 How a held button is shut depends on the page. `installUiBehaviours()` and `installSendHold()` mark it
 `<html data-hold-guard>` and guard it: a held button gets `aria-disabled="true"`, keeps its focus (a screen reader still
@@ -483,8 +504,9 @@ release(button, 'ladder');
 onceOpen(button, () => button.dataset.ladderState = 'open');    // style the waiter's own states, never another's name
 ```
 
-The look of a held button is the app's own: style `[aria-disabled="true"]` and `:disabled` alike, at a readable
-contrast, and `[data-held-by]` where only a held one should change.
+The package writes no colour: a held button takes the app's one disabled look, on `[aria-disabled="true"]` and
+`:disabled` alike, the same for every button kind and every wait ([`disabled.css`](#disabled-look), or the app's own
+rule).
 
 ### Waiting for a script
 
@@ -495,16 +517,19 @@ before any script runs:
 <button type="submit" disabled autocomplete="off" data-wait-for="ladder captcha">{{ __('Get link') }}</button>
 ```
 
-When the page boots (`installUiBehaviours()` or `installSendHold()`), every name becomes a hold, quiet, and the printed
-`disabled` turns into the guarded block. Each waiter then claims its own name: `claim(name)` returns the page's
-buttons still waiting for it, which it holds with the look it wants and releases when it is done:
+When the page boots (`installUiBehaviours()` or `installSendHold()`), every name becomes a hold, in the look the button
+was printed with, and the printed `disabled` turns into the guarded block. Each waiter then claims its own name:
+`claim(name)` returns the page's buttons still waiting for it, which it holds with the look it wants and releases when
+it is done:
 
 ```js
 import {claim, hold, release} from '@ismailnakkar/ui-behaviours/hold';
 
 const buttons = claim('captcha');
 
-buttons.forEach((button) => hold(button, 'captcha', {busy: true, words: true}));    // the ring, after a second
+buttons.forEach((button) => hold(button, 'captcha', {busy: true, waitingLabel: true})); // the ring and the words, at once
+// … once it asks the visitor for the tick: plain, with its own label
+buttons.forEach((button) => hold(button, 'captcha'));
 // … once solved
 buttons.forEach((button) => release(button, 'captcha'));
 ```
@@ -517,6 +542,16 @@ takes the declared waits up itself, and every step is written on the button, so 
 others'. Call `claim()` once the page is parsed (a module, a deferred script, or `DOMContentLoaded`): a button printed
 later is not in its answer. `autocomplete="off"` keeps Firefox from bringing the printed `disabled` back on a reload or
 a Back without the cache.
+
+A button that waits from its first paint can be printed in its waiting look, so its ready label never shows before the
+script runs: the ring's mark and the words, with the idle label kept as the [hold protocol](#the-hold-protocol) keeps
+it. Every name in `data-busy-by` or `data-label-by` is in `data-wait-for` too, so whoever lets it go (its waiter, or the
+5-second let-go) takes the ring away and brings the label back:
+
+```blade
+<button type="submit" disabled autocomplete="off" data-wait-for="captcha" data-busy-by="captcha"
+        data-label-by="captcha"><template data-idle-label>{{ __('Sign up') }}</template>{{ __('Loading…') }}</button>
+```
 
 `declared(name, within)` returns the buttons whose markup declares a wait for `name`, held or not, within `within`
 (default: the document): a waiter that needs its buttons after its wait let go (their form, a mark of its own) finds
@@ -559,7 +594,9 @@ that prints a held button and a script that cannot import the package follow the
   never removed), so no copy takes them up twice. `data-claimed-by` lists the names a waiter claimed, written when it
   claims and never removed. A name in `data-wait-for` that is not in `data-claimed-by` lets go 5 seconds after a copy
   first took the button up (by its boot or a claim), from every copy that did; a claim finds only buttons still held
-  by its name.
+  by its name. A button printed with `data-wait-for` may carry its waiting look too, `data-busy-by` and `data-label-by`
+  naming only names in `data-wait-for`, with its words and idle label as above: taking it up keeps that look, and
+  letting a name go clears it like any held reason's.
 - `data-hold-status` marks the page's status region: a declared wait with words writes them there and clears them on
   its release if they are still the region's text. A press's own wait (the send hold, a report) never writes there.
 - `data-busy-by` draws the busy spinner's ring; nothing else marks a busy button.
@@ -574,11 +611,13 @@ The package sets attributes and the browser's own states; the app styles them:
 - `[data-copied]` and `[data-copy-failed]` on a copy button: show its "Copied" or "Copy it by hand" label instead of
   "Copy". The words are the app's, in the button.
 - `[data-submitting]` on a form sent once, to show the wait.
-- `[aria-disabled="true"]` and `:disabled` on a [held](#holding-a-button) button: the look of every wait, at a
-  readable contrast. The package writes no colour.
-- `[data-busy-by]` on a held button waiting on a check before its first press: the [busy spinner](#busy-spinner)'s
-  ring.
-- `[data-label-by]` on a held button showing waiting words, if they need a look of their own.
+- `[aria-disabled="true"]` and `:disabled` on a [held](#holding-a-button) button: the app's one disabled look, for
+  every button kind and every wait. The package writes no colour: [`disabled.css`](#disabled-look) dims the button's
+  own colours, or the app writes its own rule.
+- `[data-busy-by]` on a held button waiting on a check or a send (the pressed one while its form sends, from a second
+  after the press): the [busy spinner](#busy-spinner)'s ring.
+- `[data-label-by]` on a held button showing waiting words. It needs no look of its own: the disabled look and the
+  ring cover it.
 - `[hidden]` on a dismissed banner. A `display` of the app's own on the banner (a `flex` class, an inline
   `style="display: flex"`) beats the attribute: hide it with `[hidden] { display: none !important; }` (Tailwind 4's
   preflight has this rule), and show a reused banner by clearing `hidden`, not by setting `display`.
@@ -633,8 +672,9 @@ The package sets attributes and the browser's own states; the app styles them:
 - A [held](#holding-a-button) button on a booted page is `aria-disabled`, not `disabled`: it keeps its focus and stays
   in the Tab order, so point its `aria-describedby` at the line that says why it waits. Its waiting words are its own
   text, so its name matches what it shows, and a declared wait with words is said once in the layout's
-  `[data-hold-status]` region. The ring shows only after a second and turns slower under reduced motion; `aria-busy` is
-  not used, as it hides a control's content from some screen readers.
+  `[data-hold-status]` region. After a press the ring and the words wait a second (`afterPress`), so a quick answer
+  never flickers; the ring turns slower under reduced motion; `aria-busy` is not used, as it hides a control's content
+  from some screen readers.
 
 ## Scrollbars
 
@@ -697,11 +737,12 @@ set, and ignores the stylesheet's.
 ## Busy spinner
 
 The spinner stylesheet draws a ring that turns beside the label of any button a working reason holds
-(`data-busy-by`), in the button's text colour, so it reads on a pale button and a filled one alike. It marks a button
-waiting on a check before its first press (an ad-block check, a captcha loading); a wait after a press is quiet. It
-shows after a second, taking no room until then: a wait shorter than that needs no sign. A busy
-[hold](#holding-a-button) (`busy: true`) writes the mark; a page may print it on a button that waits from its first
-paint. Import it once, from the page's script or the app's CSS:
+(`data-busy-by`), in the button's text colour, so it reads on any button the app styles. It marks a button waiting on
+a check (an ad-block check, a captcha loading) or a send (the pressed button while its form sends); a wait on the
+visitor stays plain. It shows as soon as the mark is on, beside the wait's words: a wait after a press holds the mark
+and the words back together for its first second ([`afterPress`](#holding-a-button)), so a quick answer shows neither.
+A busy [hold](#holding-a-button) (`busy: true`) writes the mark; a page may print it on a button that waits from its
+first paint ([Waiting for a script](#waiting-for-a-script)). Import it once, from the page's script or the app's CSS:
 
 ```js
 import '@ismailnakkar/ui-behaviours/spinner.css';
@@ -712,14 +753,15 @@ import '@ismailnakkar/ui-behaviours/spinner.css';
 ```
 
 ```html
-<button type="submit" disabled autocomplete="off" data-wait-for="ladder" data-busy-by="ladder">Loading…</button>
+<button type="submit" disabled autocomplete="off" data-wait-for="ladder" data-busy-by="ladder"
+        data-label-by="ladder"><template data-idle-label>Get link</template>Loading…</button>
 ```
 
-The ring is the button's `::before`: `1.1em` wide, `--spinner-gap` (default `0.5em`) before the label, from `1s` after
-the mark, one turn every `0.8s`, and every `1.6s` under `prefers-reduced-motion` (slower, never still, as a ring that
-stops reads as a page that froze). The button part of the selector sits in `:where()`, so any rule of the app's wins; a
-button that draws its own `::before` sets `content: none` there while busy, or keeps its icon out of `::before`. A flex
-button with a `gap` of its own sets `--spinner-gap: 0`, or the ring sits that gap plus `0.5em` from the label:
+The ring is the button's `::before`: `1.1em` wide, `--spinner-gap` (default `0.5em`) before the label, one turn every
+`0.8s`, and every `1.6s` under `prefers-reduced-motion` (slower, never still, as a ring that stops reads as a page that
+froze). The button part of the selector sits in `:where()`, so any rule of the app's wins; a button that draws its own
+`::before` sets `content: none` there while busy, or keeps its icon out of `::before`. A flex button with a `gap` of its
+own sets `--spinner-gap: 0`, or the ring sits that gap plus `0.5em` from the label:
 
 ```css
 .btn {
@@ -728,6 +770,43 @@ button with a `gap` of its own sets `--spinner-gap: 0`, or the ring sits that ga
     --spinner-gap: 0;
 }
 ```
+
+## Disabled look
+
+The disabled look stylesheet gives every shut button one look: its own colours dimmed by `--disabled-opacity` (default
+`0.6`), with the not-allowed cursor, the same for every button kind and every wait. It covers native `:disabled` and
+`[aria-disabled="true"]`, which a [held](#holding-a-button) button gets on a booted page, on `<button>`, on an `<input>`
+that is a button (`submit`, `button`, `reset`, `image`), on `role="button"`, and on any other control the app marks
+`data-disabled-look` (a pager's shut arrow, printed `aria-disabled="true"`). A disabled text field, select or fieldset
+keeps the app's own look. Import it once, from the page's script or the app's CSS:
+
+```js
+import '@ismailnakkar/ui-behaviours/disabled.css';
+```
+
+```css
+@import '@ismailnakkar/ui-behaviours/disabled.css';
+
+:root {
+    --disabled-opacity: 0.6;
+}
+```
+
+```blade
+<span class="page" data-disabled-look aria-disabled="true">{{ __('Next') }}</span>
+```
+
+The whole selector sits in `:where()`, at no specificity, so an app's rule on the same property wins. A resting
+`cursor: pointer` (Bootstrap's `.btn`, a framework's `[role="button"]`, an id rule) keeps the hand on a shut button:
+put it behind `:not(:disabled, [aria-disabled="true"])`. A framework's own disabled rule (Bootstrap's
+`--bs-btn-disabled-opacity`, `pointer-events: none`) takes over as well: drop it or point it at
+`var(--disabled-opacity)`. Cascade layers come first: imported unlayered, it beats every layered rule of the app, a
+utility too; in a layered app (Tailwind v4) import it into the base layer, `@import '…/disabled.css' layer(base);`, so
+the app's components and utilities still win. It sets only `opacity` and `cursor`: the pointer stays the app's to
+guard, so keep each `:hover`, `:focus` and `:active` rule of a button the hold can shut behind
+`:not(:disabled, [aria-disabled="true"])`, and a shut button never changes under the pointer. Its colours stay the
+app's too. The [range picker](#styling-the-picker)'s shut days and arrows follow `--disabled-opacity` by default
+(`--range-picker-disabled-opacity`).
 
 ## Range picker
 
@@ -882,11 +961,7 @@ any rule of yours wins; the ones defaulting to another property follow it.
 | `--range-picker-selected-background` | `#eef1ff` | The picked preset |
 | `--range-picker-band-background` | `--range-picker-selected-background` | The days between the ends |
 | `--range-picker-band-color` | `#2f48d4` | Their text |
-| `--range-picker-disabled-color` | `#aeb5c6` | The days out of the calendar's bounds |
-| `--range-picker-disabled-band-background` | `--range-picker-border-color` | Picked days out of the bounds (a preset reaching before the first day) |
-| `--range-picker-disabled-band-color` | `--range-picker-muted-color` | Their text |
-| `--range-picker-disabled-end-background` | `--range-picker-control-border-color` | A range end out of the bounds |
-| `--range-picker-disabled-end-color` | `--range-picker-text-color` | Its text |
+| `--range-picker-disabled-opacity` | `var(--disabled-opacity, 0.6)` | How far a shut day (out of the calendar's bounds, a picked one included) or arrow dims, in its own colours, with a not-allowed cursor and no hover: the app's one disabled value |
 | `--range-picker-radius` | `0.75rem` | The popover's corners |
 | `--range-picker-control-radius` | `0.5rem` | The presets', the days', the arrows' and the year select's corners |
 | `--range-picker-padding` | `1.25rem` | The popover's padding: set a smaller one under your phone width |
@@ -930,11 +1005,13 @@ stylesheet does.
 | `installUiBehaviours()` | listens on the document for every behaviour above, opens the `data-open-on-load` dialogs, shows each stepper at the step it opens at and keeps each scrolling table's [scrollbar insets](#scrollbars); later calls do nothing |
 | `copyText(text)` | the copy buttons' clipboard write: resolves to `true` when the clipboard took the text, `false` where `navigator.clipboard` is absent (plain http) or refuses |
 | `installSendHold()`, from `@ismailnakkar/ui-behaviours/send` | the [send hold](#sending-a-form) alone, with the page's hold boot (the guard, the [declared waits](#waiting-for-a-script)), for a page that runs no `installUiBehaviours()`; the entry installs nothing until called, and later calls do nothing |
-| `hold(button, reason, {busy, label, words})`, `release(button, reason, {say})`, `onceOpen(button, then)`, `claim(name)`, `declared(name, within)`, `say(words)`, from `@ismailnakkar/ui-behaviours/hold` | [hold a button](#holding-a-button) while something it waits for is pending and act once it really opens, [claim or find](#waiting-for-a-script) the buttons declared to wait for a script, and say a waiter's words in the status region; the entry installs nothing |
+| `hold(button, reason, {busy, label, waitingLabel, afterPress})`, `release(button, reason, {say})`, `onceOpen(button, then)`, `claim(name)`, `declared(name, within)`, `say(words)`, from `@ismailnakkar/ui-behaviours/hold` | [hold a button](#holding-a-button) while something it waits for is pending and act once it really opens, [claim or find](#waiting-for-a-script) the buttons declared to wait for a script, and say a waiter's words in the status region; the entry installs nothing |
 | `post(url, body)` | `fetch()`es a `FormData` or `URLSearchParams` body to `url` as a POST that Laravel answers as an AJAX request; resolves to the `Response` |
 | `installRangePicker()`, from `@ismailnakkar/ui-behaviours/range-picker` | listens on the document for range pickers and writes those already on the page; later calls do nothing |
 | `@ismailnakkar/ui-behaviours/range-picker.css` | the range picker's [stylesheet](#styling-the-picker) |
 | `@ismailnakkar/ui-behaviours/scrollbar.css` | the `scrollbar` class's [stylesheet](#scrollbars) |
+| `@ismailnakkar/ui-behaviours/spinner.css` | the [busy spinner](#busy-spinner)'s ring on `data-busy-by` |
+| `@ismailnakkar/ui-behaviours/disabled.css` | the one [disabled look](#disabled-look) on a shut button |
 
 `copyText()` serves a page's own script, copying a link it just made:
 
@@ -1002,10 +1079,13 @@ dialog, then `vi.advanceTimersByTime(500)`).
 
 The send hold holds a form's buttons one task after the submit, and lets a `data-submit-keeps-page` send go 5 seconds
 later: with fake timers, send the form (`requestSubmit(button)`, or dispatch a bubbling `SubmitEvent` with its
-`submitter`), then `await vi.advanceTimersByTimeAsync(0)` before checking the buttons, and `(5000)` for the let-go.
-Check `aria-disabled="true"` (native `disabled` where the test installed nothing), the reasons in `data-held-by` and
-`data-label-by`, and the pressed button's text (the waiting words, with `data-waiting-label` on the test's `<html>`,
-form or button), not a style.
+`submitter`), then `await vi.advanceTimersByTimeAsync(0)` before checking that the buttons are shut, `(1000)` more
+before checking the pressed one's ring and words, and `(5000)` for the let-go. A page script's `afterPress` hold takes
+the same `(1000)`. A happy-dom or jsdom click, and any `element.click()`, is not the visitor's (only a browser makes a
+trusted one), so there the second counts from the first after-press hold; a browser-mode test's click is trusted and
+counts from the click. Check `aria-disabled="true"` (native `disabled` where the test installed nothing), the reasons in
+`data-held-by`, `data-busy-by` and `data-label-by`, and the pressed button's text (the waiting words, with
+`data-waiting-label` on the test's `<html>`, form or button), not a style.
 
 The [declared waits](#waiting-for-a-script) are taken up when the page boots, or by the first `claim()`, and the
 unclaimed ones let go 5 seconds later: with fake timers, `vi.advanceTimersByTime(5000)` for the let-go. Put the markup
@@ -1020,6 +1100,41 @@ test one opening on load, put its markup in place before installing, in a test f
 Run this package's suite with `npm test`: oxlint, then Vitest.
 
 ## Upgrading
+
+### From 1.1
+
+- `hold()`'s `words` option is renamed `waitingLabel`, after the `data-waiting-label` it shows: `{words: true}`
+  becomes `{waitingLabel: true}`.
+- The [send hold](#sending-a-form) marks the pressed button busy (`data-busy-by="sending"`): it is shut at once with
+  its own label, and a second later shows the [busy spinner](#busy-spinner)'s ring and its waiting words together, so
+  a send answered within the second shows neither; the other submit buttons are only shut, as before. Import
+  `spinner.css` in every layout that sends a form. A rule of the app's on `[data-busy-by]` written for a check before
+  the first press now applies to a pressed button too: review it. A page or form with no waiting words, or an empty
+  `data-waiting-label=""` (no longer a way to keep a button's own waiting look), shows the ring beside the pressed
+  button's own label. A form whose button is an `<input>` shows its words without the ring (an `<input>` has no
+  `::before`): make it a `<button>`.
+- New: `hold()` takes `afterPress: true` for a wait a press started (a request, an upload, a report): shut at once with
+  its own label, the ring and the words a second after the press. Pass it with `busy: true` and the words in every page
+  script's hold after a press, so the words never show without the ring and a quick answer never flickers. The second
+  is counted once per press, from the visitor's click the page's boot notes, so a wait handed over within one press (a
+  tracker's report, then the send) never starts it again. A `data-confirm` send counts it from the confirm's OK.
+- New: [`disabled.css`](#disabled-look), the one disabled look (the button's own colours dimmed by `--disabled-opacity`,
+  default `0.6`, and the not-allowed cursor) on `:disabled` and `[aria-disabled="true"]`. Optional: import it and
+  delete the app's own opacity and cursor lines, mark any other control that takes the look `data-disabled-look`, keep
+  the app's hover guards, and guard any resting `cursor: pointer` (see [Disabled look](#disabled-look)).
+- The ring no longer waits a second of its own: a check before the press (a captcha loading, an ad-block check) rings
+  at once beside its words. The only wait left is a press's second, in the hold (`afterPress`).
+- The last release opens the button before its label comes back, so a label swap that throws leaves it open.
+- A button that waits from its first paint may be printed in its waiting look (`data-busy-by`, `data-label-by`, the
+  words and `<template data-idle-label>`; see [Waiting for a script](#waiting-for-a-script)): this was already the
+  protocol, now spelled out and conformance-tested.
+- The [range picker](#styling-the-picker)'s shut days and arrows take the app's one disabled look: their own colours
+  dimmed by `--range-picker-disabled-opacity` (default: the app's `--disabled-opacity`, else `0.6`), a not-allowed
+  cursor, no hover. Remove `--range-picker-disabled-color`, `--range-picker-disabled-band-background`,
+  `--range-picker-disabled-band-color`, `--range-picker-disabled-end-background` and
+  `--range-picker-disabled-end-color`.
+- The [hold protocol](#the-hold-protocol) only grew (the printed look above): a hand-written copy needs no update.
+- Require `^2.0.0`.
 
 ### From 1.0
 

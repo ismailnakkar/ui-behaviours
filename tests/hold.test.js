@@ -15,8 +15,8 @@ function button(markup = '<button>Pay</button>') {
 }
 
 describe('hold', () => {
-    // The ring is the exception: only a check before the first press asks for it.
-    it('disables a hold quietly by default', () => {
+    // Plain unless asked: the ring marks a wait that works (a check, a send), never one on the visitor.
+    it('disables a hold plainly by default', () => {
         const pay = button();
 
         hold(pay, 'request');
@@ -52,7 +52,7 @@ describe('hold', () => {
         expect(pay.hasAttribute('data-busy-by')).toBe(false);
     });
 
-    it('moves a reason between busy and quiet when held again', () => {
+    it('moves a reason between busy and plain when held again', () => {
         const pay = button();
         hold(pay, 'captcha', {busy: true});
 
@@ -194,7 +194,7 @@ describe('a hold\'s words', () => {
         expect(pay.innerHTML).toBe('Pay');
     });
 
-    it('brings the label back while a quiet reason still holds the button', () => {
+    it('brings the label back while a plain reason still holds the button', () => {
         const pay = button();
         hold(pay, 'captcha');
         hold(pay, 'sending', {label: 'Loading…'});
@@ -314,7 +314,7 @@ describe('a hold\'s words', () => {
             expect(input.hasAttribute('style')).toBe(false);
         });
 
-        it('sets none for a quiet hold or an image button', () => {
+        it('sets none for a plain hold or an image button', () => {
             const pay = button();
             idleWidth('96.5px');
             hold(pay, 'captcha');
@@ -366,7 +366,7 @@ describe('a hold\'s words', () => {
             for (const [markup, words] of Object.entries(cases)) {
                 const go = button(markup);
 
-                hold(go, 'request', {words: true});
+                hold(go, 'request', {waitingLabel: true});
 
                 expect(go.textContent).toBe(words);
                 expect(go.dataset.labelBy).toBe('request');
@@ -376,7 +376,7 @@ describe('a hold\'s words', () => {
         it('shows no words where the page prints none', () => {
             const go = button('<button>Go</button>');
 
-            hold(go, 'request', {words: true});
+            hold(go, 'request', {waitingLabel: true});
 
             expect(go.disabled).toBe(true);
             expect(go.innerHTML).toBe('Go');
@@ -387,7 +387,7 @@ describe('a hold\'s words', () => {
             document.documentElement.dataset.waitingLabel = 'Loading…';
             const go = button('<form data-waiting-label=""><button>Go</button></form>');
 
-            hold(go, 'request', {words: true});
+            hold(go, 'request', {waitingLabel: true});
 
             expect(go.disabled).toBe(true);
             expect(go.innerHTML).toBe('Go');
@@ -398,10 +398,141 @@ describe('a hold\'s words', () => {
             document.documentElement.dataset.waitingLabel = 'Loading…';
             const go = button('<button>Go</button>');
 
-            hold(go, 'request', {label: 'Checking…', words: true});
+            hold(go, 'request', {label: 'Checking…', waitingLabel: true});
 
             expect(go.textContent).toBe('Checking…');
         });
+    });
+});
+
+describe('a wait after a press', () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    const plain = (pay) => [pay.innerHTML, pay.hasAttribute('data-busy-by'), pay.hasAttribute('data-label-by')];
+
+    // An answer within the second never flashes a ring: the press already said something is happening.
+    it('shuts the button at once with its own label, and shows the ring and the words together after a second', () => {
+        vi.useFakeTimers();
+        const pay = button();
+
+        hold(pay, 'report', {busy: true, label: 'Loading…', afterPress: true});
+        expect(pay.disabled).toBe(true);
+        expect(plain(pay)).toEqual(['Pay', false, false]);
+
+        vi.advanceTimersByTime(999);
+        expect(plain(pay)).toEqual(['Pay', false, false]);
+
+        vi.advanceTimersByTime(1);
+        expect(pay.dataset.busyBy).toBe('report');
+        expect(pay.textContent).toBe('Loading…');
+        expect(pay.dataset.labelBy).toBe('report');
+    });
+
+    it('shows nothing when it lets go within the second', () => {
+        vi.useFakeTimers();
+        const pay = button();
+        hold(pay, 'report', {busy: true, waitingLabel: true, label: 'Loading…', afterPress: true});
+
+        vi.advanceTimersByTime(500);
+        release(pay, 'report');
+        vi.advanceTimersByTime(1000);
+
+        expect(pay.disabled).toBe(false);
+        expect(plain(pay)).toEqual(['Pay', false, false]);
+    });
+
+    // A script that words its progress holds again: the second keeps counting from the press.
+    it('keeps the press\'s second when held again within it, showing the newest look', () => {
+        vi.useFakeTimers();
+        const pay = button();
+        hold(pay, 'upload', {busy: true, label: 'Uploading…', afterPress: true});
+
+        vi.advanceTimersByTime(600);
+        hold(pay, 'upload', {busy: true, label: 'Uploading 40%…', afterPress: true});
+        vi.advanceTimersByTime(400);
+
+        expect(pay.textContent).toBe('Uploading 40%…');
+        expect(pay.dataset.busyBy).toBe('upload');
+    });
+
+    it('changes the look at once when held again after the second', () => {
+        vi.useFakeTimers();
+        const pay = button();
+        hold(pay, 'upload', {busy: true, label: 'Uploading…', afterPress: true});
+        vi.advanceTimersByTime(1000);
+
+        hold(pay, 'upload', {busy: true, label: 'Uploading 40%…', afterPress: true});
+
+        expect(pay.textContent).toBe('Uploading 40%…');
+    });
+
+    it('drops the coming look when held again plainly within the second', () => {
+        vi.useFakeTimers();
+        const pay = button();
+        hold(pay, 'report', {busy: true, label: 'Loading…', afterPress: true});
+
+        vi.advanceTimersByTime(500);
+        hold(pay, 'report');
+        vi.advanceTimersByTime(1000);
+
+        expect(pay.disabled).toBe(true);
+        expect(plain(pay)).toEqual(['Pay', false, false]);
+    });
+
+    // One press, one second: a report that hands the press on to the send keeps its deadline.
+    it('gives another after-press wait held within the second the same deadline', () => {
+        vi.useFakeTimers();
+        const pay = button();
+        hold(pay, 'report', {busy: true, label: 'Loading…', afterPress: true});
+
+        vi.advanceTimersByTime(600);
+        hold(pay, 'sending', {busy: true, label: 'Loading…', afterPress: true});
+        expect(plain(pay)).toEqual(['Pay', false, false]);
+
+        vi.advanceTimersByTime(400);
+        expect(pay.dataset.busyBy).toBe('report sending');
+        expect(pay.textContent).toBe('Loading…');
+    });
+
+    it('shows another after-press wait at once once the press\'s second is over', () => {
+        vi.useFakeTimers();
+        const pay = button();
+        hold(pay, 'report', {busy: true, label: 'Loading…', afterPress: true});
+        vi.advanceTimersByTime(1500);
+
+        hold(pay, 'sending', {busy: true, label: 'Sending…', afterPress: true});
+
+        expect(pay.dataset.busyBy).toBe('report sending');
+        expect(pay.textContent).toBe('Sending…');
+    });
+
+    it('leaves another reason\'s ring and words as they are meanwhile', () => {
+        vi.useFakeTimers();
+        const pay = button();
+        hold(pay, 'captcha', {busy: true, label: 'Checking…'});
+
+        hold(pay, 'report', {busy: true, label: 'Loading…', afterPress: true});
+
+        expect(pay.dataset.busyBy).toBe('captcha');
+        expect(pay.textContent).toBe('Checking…');
+    });
+});
+
+describe('a release', () => {
+    // The block comes off before the label goes back: a swap that throws leaves the button open, not shut for good.
+    it('opens the button before it brings the label back', () => {
+        const pay = button();
+        hold(pay, 'captcha', {busy: true, label: 'Loading…'});
+        pay.replaceChildren = () => {
+            throw new Error('a page script broke the swap');
+        };
+
+        expect(() => release(pay, 'captcha')).toThrow();
+
+        expect(pay.disabled).toBe(false);
+        expect(pay.hasAttribute('data-held-by')).toBe(false);
     });
 });
 
@@ -425,12 +556,12 @@ describe('the status region', () => {
     it('says nothing for a hold the markup did not declare: a press\'s wait, as the send hold', () => {
         const [status, pay] = page('<button data-wait-for="ladder">Pay</button>');
 
-        hold(pay, 'report', {words: true, label: 'Loading…'});
+        hold(pay, 'report', {busy: true, waitingLabel: true, label: 'Loading…'});
 
         expect(status.textContent).toBe('');
     });
 
-    it('says nothing for a quiet wait', () => {
+    it('says nothing for a wait without words', () => {
         const [status, pay] = page('<button data-wait-for="ladder">Pay</button>');
 
         hold(pay, 'ladder', {busy: true});
