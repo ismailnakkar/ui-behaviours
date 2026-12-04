@@ -801,11 +801,12 @@ The whole selector sits in `:where()`, at no specificity, so an app's rule on th
 put it behind `:not(:disabled, [aria-disabled="true"])`. A framework's own disabled rule (Bootstrap's
 `--bs-btn-disabled-opacity`, `pointer-events: none`) takes over as well: drop it or point it at
 `var(--disabled-opacity)`. Cascade layers come first: imported unlayered, it beats every layered rule of the app, a
-utility too; in a layered app (Tailwind v4) import it into the base layer, `@import '…/disabled.css' layer(base);`, so
-the app's components and utilities still win. It sets only `opacity` and `cursor`: the pointer stays the app's to
-guard, so keep each `:hover`, `:focus` and `:active` rule of a button the hold can shut behind
-`:not(:disabled, [aria-disabled="true"])`, and a shut button never changes under the pointer. Its colours stay the
-app's too. The [range picker](#styling-the-picker)'s shut days and arrows follow `--disabled-opacity` by default
+utility too. In a layered app, import it into a layer after the framework's base, where a reset may set `opacity: 1`
+on every button (Tailwind v4's preflight does) and outweigh its weightless rule. In Tailwind v4:
+`@import '…/disabled.css' layer(components);`, so the app's utilities still win. It sets only `opacity` and `cursor`:
+the pointer stays the app's to guard, so keep each `:hover`, `:focus` and `:active` rule of a button the hold can shut
+behind `:not(:disabled, [aria-disabled="true"])`, and a shut button never changes under the pointer. Its colours stay
+the app's too. The [range picker](#styling-the-picker)'s shut days and arrows follow `--disabled-opacity` by default
 (`--range-picker-disabled-opacity`).
 
 ## Range picker
