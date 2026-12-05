@@ -1,3 +1,4 @@
+import {installCountdowns} from './countdown.js';
 import {closestTo, isCheckbox, isRadio, moveFocusTo, once} from './helpers.js';
 import {installOpeningPress, openByPress} from './opening-press.js';
 import {notePress} from './held.js';
@@ -33,6 +34,8 @@ export const installUiBehaviours = once(() => {
     document.addEventListener('submit', confirmSubmit);
     // After the confirm: a refused submit was never sent. It boots the page's holds too: the guard, the declared waits.
     installSendHold();
+    // Right after the declared waits are taken up: it claims its cooldowns before the let-go of unclaimed ones.
+    installCountdowns();
     document.addEventListener('change', checkAll);
     document.addEventListener('change', showOnChange);
     document.addEventListener('change', clearOnPick);

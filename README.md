@@ -1,11 +1,11 @@
 # @ismailnakkar/ui-behaviours
 
 Page behaviours from plain HTML attributes: copy to the clipboard and say the result to screen readers, confirm a
-submit, send a form once, hold a button until the scripts it waits for are done, send a form on a change, open, close
-and light-dismiss a native `<dialog>`, walk a form's steps one at a time, show what a radio, a checkbox or a select
-chose, check every row from a header box, select a field's text on a click, dismiss a banner, and close a `<details>`
-menu on an outside click or Escape. They listen on the document, so markup added later works too. A `post()` helper
-sends a page script's request the way Laravel expects one.
+submit, send a form once, hold a button until the scripts it waits for are done, count a resend's wait down on its
+button, send a form on a change, open, close and light-dismiss a native `<dialog>`, walk a form's steps one at a time,
+show what a radio, a checkbox or a select chose, check every row from a header box, select a field's text on a click,
+dismiss a banner, and close a `<details>` menu on an outside click or Escape. They listen on the document, so markup
+added later works too. A `post()` helper sends a page script's request the way Laravel expects one.
 
 A date range picker over [Cally](https://wicky.nillia.ms/cally/) has its own entry, so pages without one never load the
 calendar, and an optional stylesheet themed by custom properties. A second optional stylesheet draws
@@ -59,6 +59,7 @@ Then mark up the page:
 | [`data-submit-keeps-page`](#sending-a-form) | a form or a submit button | its answer may keep the page (a download): the send's hold lets go after 5 seconds |
 | [`data-waiting-label="words"`](#sending-a-form) | `<html>`, a form or a submit button | the words the pressed button shows while its form sends |
 | [`data-wait-for="names"`](#waiting-for-a-script) | a button printed `disabled` | keeps it shut until the scripts named let go, 5 seconds at most for one that never comes |
+| [`data-countdown-seconds="n"`](#counting-down-a-wait) | a button printed `disabled data-wait-for="cooldown"` | counts the wait down in `data-countdown-words`, then opens the button |
 | [`data-hold-status`](#holding-a-button) | the layout's `role="status"` region | where a wait's words are said |
 | [`data-submit-on-change`](#data-submit-on-change) | a select, a checkbox or a radio in a form | submits the form when it changes |
 | [`data-show-modal="id"`](#data-show-modalid) | a button or a link | opens the dialog with that id as a modal |
@@ -435,15 +436,15 @@ try {
 `hold(button, reason, {busy, label, waitingLabel, afterPress})` holds it for `reason`: shut, and plain by default.
 `busy: true` adds the [busy spinner](#busy-spinner)'s ring, for a check the button waits on (an ad-block check, a
 captcha loading) or a send after its press (a page script's request, a tracker's report). A wait on the visitor (a
-captcha asking for its tick, a cooldown) or on a service that is down stays plain: shut, with its own label (or the
-app's countdown words) and no ring. Give words only with the ring, so they never read as a stall. `waitingLabel: true`
-shows the page's waiting words in place of the button's label (an `<input>`'s value): the closest `data-waiting-label`,
-as the [send hold](#sending-a-form) finds it; none, or an empty one, keeps the button's label beside the ring. `label`,
-a non-empty string from the app's markup, shows those words instead, and wins when both are given. A later labelled hold
-replaces the words, and they stay until the last labelled reason lets go, when the button's own label comes back. An
-image button gets no words. Holding again for the same reason moves it between busy and plain, and without `label` or
-`waitingLabel` takes its words away. The button is shut before the words are written, so a swap that fails leaves it
-shut.
+captcha asking for its tick) or on a service that is down stays plain: shut, with its own label and no ring. Give words
+only with the ring, so they never read as a stall; a cooldown's [countdown](#counting-down-a-wait) is the one plain wait
+with words, as its seconds going down never read as one. `waitingLabel: true` shows the page's waiting words in place of
+the button's label (an `<input>`'s value): the closest `data-waiting-label`, as the [send hold](#sending-a-form) finds
+it; none, or an empty one, keeps the button's label beside the ring. `label`, a non-empty string from the app's markup,
+shows those words instead, and wins when both are given. A later labelled hold replaces the words, and they stay until
+the last labelled reason lets go, when the button's own label comes back. An image button gets no words. Holding again
+for the same reason moves it between busy and plain, and without `label` or `waitingLabel` takes its words away. The
+button is shut before the words are written, so a swap that fails leaves it shut.
 
 `afterPress: true` marks a wait the visitor's press started (a request, an upload, a report), as the send hold's is:
 the button is shut at once with its own label, and the ring and the words come together one second after the press,
@@ -559,6 +560,37 @@ them there, where `claim()` returns nothing.
 
 After the press, the [send hold](#sending-a-form) holds the button again, by its own reason.
 
+### Counting down a wait
+
+A button shut for a short wait the server knows the length of (a resend's cooldown) declares the `cooldown` wait and
+carries the seconds left and the words that show them, `:seconds` standing for the number:
+
+```blade
+<button type="submit" disabled autocomplete="off" data-wait-for="cooldown" data-countdown-seconds="{{ $secondsLeft }}"
+        data-countdown-words="{{ __('Send a new code in :seconds s') }}">{{ __('Send a new code') }}</button>
+```
+
+`installUiBehaviours()` claims it as it boots, before the 5-second let-go, and holds it plain (no ring: the visitor
+waits, nothing is working) with the words in place of its label, the number going down each second. At zero it lets
+`cooldown` go, and the button opens with its own label unless another waiter still holds it. Seconds of `0` or less, or
+not a number, open it at once. The seconds left follow the clock, not a count of ticks, so a background tab's late
+timers never leave it behind. The words are not said in the status region each second: a screen reader hears them on
+the button.
+
+So the words show from the first paint, print the button in its waiting look as well, the
+[hold protocol](#the-hold-protocol)'s way:
+
+```blade
+<button type="submit" disabled autocomplete="off" data-wait-for="cooldown" data-countdown-seconds="{{ $secondsLeft }}"
+        data-countdown-words="{{ __('Send a new code in :seconds s') }}" data-label-by="cooldown"><template
+        data-idle-label>{{ __('Send a new code') }}</template>{{ __('Send a new code in :seconds s', ['seconds' => $secondsLeft]) }}</button>
+```
+
+Print it only while the wait runs. A longer block (a cap reached for the hour) is no countdown: print the button
+`disabled` with the line that says why under it, and nothing ticks. The count is display only: the server still refuses
+a send before the wait is over. A `cooldown` button without `data-countdown-seconds` is left to a waiter of the page's
+own.
+
 ### The hold protocol
 
 The protocol is frozen at 1.0: from here it only grows, and a reader ignores reasons and attributes it does not know,
@@ -672,7 +704,8 @@ The package sets attributes and the browser's own states; the app styles them:
 - A [held](#holding-a-button) button on a booted page is `aria-disabled`, not `disabled`: it keeps its focus and stays
   in the Tab order, so point its `aria-describedby` at the line that says why it waits. Its waiting words are its own
   text, so its name matches what it shows, and a declared wait with words is said once in the layout's
-  `[data-hold-status]` region. After a press the ring and the words wait a second (`afterPress`), so a quick answer
+  `[data-hold-status]` region; a [countdown](#counting-down-a-wait)'s words are not, so a number is never read out
+  every second. After a press the ring and the words wait a second (`afterPress`), so a quick answer
   never flickers; the ring turns slower under reduced motion; `aria-busy` is not used, as it hides a control's content
   from some screen readers.
 
@@ -1003,7 +1036,7 @@ stylesheet does.
 
 | Import | Does |
 |---|---|
-| `installUiBehaviours()` | listens on the document for every behaviour above, opens the `data-open-on-load` dialogs, shows each stepper at the step it opens at and keeps each scrolling table's [scrollbar insets](#scrollbars); later calls do nothing |
+| `installUiBehaviours()` | listens on the document for every behaviour above, opens the `data-open-on-load` dialogs, starts each [countdown](#counting-down-a-wait), shows each stepper at the step it opens at and keeps each scrolling table's [scrollbar insets](#scrollbars); later calls do nothing |
 | `copyText(text)` | the copy buttons' clipboard write: resolves to `true` when the clipboard took the text, `false` where `navigator.clipboard` is absent (plain http) or refuses |
 | `installSendHold()`, from `@ismailnakkar/ui-behaviours/send` | the [send hold](#sending-a-form) alone, with the page's hold boot (the guard, the [declared waits](#waiting-for-a-script)), for a page that runs no `installUiBehaviours()`; the entry installs nothing until called, and later calls do nothing |
 | `hold(button, reason, {busy, label, waitingLabel, afterPress})`, `release(button, reason, {say})`, `onceOpen(button, then)`, `claim(name)`, `declared(name, within)`, `say(words)`, from `@ismailnakkar/ui-behaviours/hold` | [hold a button](#holding-a-button) while something it waits for is pending and act once it really opens, [claim or find](#waiting-for-a-script) the buttons declared to wait for a script, and say a waiter's words in the status region; the entry installs nothing |
@@ -1094,6 +1127,10 @@ in place before installing. A copy of the package sets its 5-second timer once, 
 takes a fresh copy (`vi.resetModules()`, then `import()`). happy-dom keeps image buttons in `form.elements` and does not
 apply a disabled `<fieldset>` to `:disabled`, as a browser would; the package does not rely on either.
 
+A [countdown](#counting-down-a-wait) starts as the page boots and ticks on the timers: with fake timers (which fake
+`performance.now()` too), put its markup in place, install, then `vi.advanceTimersByTime(1000)` a tick, and its
+seconds for the button to open.
+
 A stepper needs nothing more: happy-dom and jsdom check `required` fields and send a form with `requestSubmit()`. To
 test one opening on load, put its markup in place before installing, in a test file of its own or after
 `vi.resetModules()` with a fresh `import()`.
@@ -1101,6 +1138,14 @@ test one opening on load, put its markup in place before installing, in a test f
 Run this package's suite with `npm test`: oxlint, then Vitest.
 
 ## Upgrading
+
+### From 2.0
+
+- New: the [countdown](#counting-down-a-wait). A button printed `disabled data-wait-for="cooldown"` with
+  `data-countdown-seconds` and `data-countdown-words` counts its wait down and opens at zero; delete the app's own
+  countdown script and move its seconds and words to these attributes. A `cooldown` button without
+  `data-countdown-seconds` is untouched.
+- Require `^2.1.0` to use it.
 
 ### From 1.1
 
