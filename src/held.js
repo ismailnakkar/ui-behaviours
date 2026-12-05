@@ -1,26 +1,17 @@
 /*
  * The hold protocol (README, "The hold protocol"): the attributes every copy of this package, and a script that writes
- * them by hand, keeps on a waiting button, so two waiters (the visit ladder and the captcha, a form's send and a report)
- * never overwrite each other. Internal: package.json exports only ./hold's API (README, "API") and ./send.
- *
- * - data-held-by: every reason holding the button; it is blocked while one does.
- * - data-busy-by: the held reasons that are working; spinner.css draws its ring from it.
- * - data-label-by: the held reasons that show waiting words, newest last. Meanwhile the idle label waits in the button:
- *   a <button>'s nodes in a <template data-idle-label> before the words, an input's value in data-idle-label. It comes
- *   back once the last of them lets go. While the words show, the button's inline min-inline-size holds its idle width,
- *   so they never move the layout; it goes when the idle label comes back.
- * - <html data-hold-guard>: the page guards held buttons (waits.js), so a hold blocks with aria-disabled="true" and the
- *   button keeps its focus; without it, with native disabled, the only block another script's own listeners respect.
+ * them by hand, keeps on a waiting button, so two waiters never overwrite each other. Internal: its public API is
+ * ./hold.
  */
 
 /** Every reason holding the button; it is blocked while one does. */
 export const HELD = 'data-held-by';
 
 /** The held reasons that are working: spinner.css's ring. */
-export const BUSY = 'data-busy-by';
+const BUSY = 'data-busy-by';
 
 /** The held reasons that show waiting words, newest last; the idle label comes back once none is left. */
-export const LABELLED = 'data-label-by';
+const LABELLED = 'data-label-by';
 
 /** On <html>: held buttons are blocked by aria-disabled and the guard's listeners, not native disabled. */
 export const GUARD = 'data-hold-guard';
@@ -35,10 +26,10 @@ const NO_WIDTH = 'auto';
 const WAITING_LABEL = 'data-waiting-label';
 
 /**
- * How long a wait a press started (a form's send, a page script's request) shows only a shut button with its own
- * label: an answer within it never flashes a ring or words. One second per press, counted from the press.
+ * Before this, a press's wait shows only a shut button with its own label: a quick answer never flashes the ring or
+ * words.
  */
-export const PRESS_GRACE_MS = 1000;
+const PRESS_GRACE_MS = 1000;
 
 /**
  * Each button's last press (a click only the visitor makes, seen by the send hold's listener): the second of every wait
@@ -75,12 +66,8 @@ export function addReason(button, name, reason) {
 }
 
 /**
- * Holds the button for `reason` and returns the words it waits with: `label`'s, or with `waitingLabel` the page's (an
- * explicit `label` wins). Holding again moves it between busy and plain, and without words takes the reason's away.
- * With `afterPress`, a wait its press started, the button is shut at once with its own label, and the ring and the
- * words come together PRESS_GRACE_MS after the press (pressWaits): an answer within that never shows them. Another
- * after-press hold within it, of this reason or another, keeps that deadline and shows its newest look then; after
- * it, the look changes at once.
+ * hold() on the button alone, without the status region; returns the words it waits with. An after-press look waits
+ * out the press's second (pressWaitOn); a hold within it shows its newest look then.
  */
 export function placeHold(button, reason, {busy = false, label, waitingLabel = false, afterPress = false} = {}) {
     label ??= waitingLabel ? pageWords(button) : undefined;
@@ -102,7 +89,6 @@ export function placeHold(button, reason, {busy = false, label, waitingLabel = f
     return label || undefined;
 }
 
-// Shut, with the ring while `busy` and `label`'s words in place of the idle label, or plain without them.
 function placeLook(button, reason, {busy = false, label}) {
     takeHold(button, reason);
     write(button, BUSY, busy ? with_(reasons(button, BUSY), reason) : without(reasons(button, BUSY), reason));

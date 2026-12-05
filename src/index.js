@@ -58,17 +58,6 @@ export const installUiBehaviours = once(() => {
 });
 
 
-export async function copyText(text) {
-    try {
-        await navigator.clipboard.writeText(text);
-
-        return true;
-    } catch {
-        // Absent on plain http, rejects when refused.
-        return false;
-    }
-}
-
 /**
  * X-Requested-With makes it $request->ajax(); Accept has Laravel answer a refusal (422, 419) as JSON, not a redirect;
  * the page's language serves a route with none in its URL, where the browser's own would win.
@@ -245,6 +234,17 @@ async function copyOnClick(event) {
 
     if (!copied) {
         selectForManualCopy(source);
+    }
+}
+
+async function copyText(text) {
+    try {
+        await navigator.clipboard.writeText(text);
+
+        return true;
+    } catch {
+        // Absent on plain http, rejects when refused.
+        return false;
     }
 }
 

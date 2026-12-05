@@ -1,5 +1,5 @@
 import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
-import {copyText, installUiBehaviours, post} from '../src/index.js';
+import {installUiBehaviours, post} from '../src/index.js';
 import {hold, release} from '../src/hold.js';
 
 // The listeners sit on the document and outlive each test's markup: install once.
@@ -765,6 +765,17 @@ describe('data-copy', () => {
         expect([input.selectionStart, input.selectionEnd]).toEqual([0, input.value.length]);
     });
 
+    it('marks a refusal and selects the value where the page has no clipboard, as on plain http', async () => {
+        const {input, button} = renderCopyField();
+        vi.stubGlobal('navigator', {});
+
+        await copyWith(button);
+
+        expect(button.hasAttribute('data-copy-failed')).toBe(true);
+        expect(document.activeElement).toBe(input);
+        expect([input.selectionStart, input.selectionEnd]).toEqual([0, input.value.length]);
+    });
+
     it('marks a refusal for 1.5 seconds, restarts them on a second one, and a copy that works replaces it', async () => {
         const {button} = renderCopyField();
         const write = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(refused());
@@ -951,24 +962,6 @@ describe('data-submit-on-change', () => {
 
         change(document.querySelector('[name="q"]'));
         expect(sent).toHaveBeenCalledTimes(2);
-    });
-});
-
-describe('copyText', () => {
-    it('answers whether the clipboard took the text', async () => {
-        const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
-
-        expect(await copyText('https://exe.io/abcd')).toBe(true);
-        expect(write).toHaveBeenCalledWith('https://exe.io/abcd');
-
-        write.mockRejectedValue(refused());
-        expect(await copyText('https://exe.io/abcd')).toBe(false);
-    });
-
-    it('answers false where the page has no clipboard, as on plain http', async () => {
-        vi.stubGlobal('navigator', {});
-
-        expect(await copyText('https://exe.io/abcd')).toBe(false);
     });
 });
 

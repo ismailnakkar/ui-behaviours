@@ -23,11 +23,9 @@ export function hold(
 /**
  * Lets `reason` go; the button opens once no reason holds it, and its own label comes back once no labelled reason
  * holds it. A reason that does not hold it changes nothing, and says nothing. Its words leave the status region unless
- * something else was said there since. `say`'s words are said there, once, when the button is open: at once if this
- * release opened it, else when the last reason lets go, by any copy of the package (it watches `data-held-by`); never
- * if the button left the page first.
+ * something else was said there since.
  */
-export function release(button: Holdable, reason: string, options?: {say?: string}): void;
+export function release(button: Holdable, reason: string): void;
 
 /**
  * Runs `then` once no reason holds the button: at once if none does now, else when the last one lets go, by any copy of

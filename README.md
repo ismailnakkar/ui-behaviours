@@ -462,7 +462,7 @@ with its own label, and the label's return clears it, so shorter words never mov
 it). The hold owns that inline property while words show, so give a button's own minimum width in the stylesheet, not
 its `style`.
 
-`release(button, reason, {say})` lets that reason go; a reason that does not hold the button changes nothing, and says
+`release(button, reason)` lets that reason go; a reason that does not hold the button changes nothing, and says
 nothing, so a button the page disabled stays disabled. The last release opens the button before its label comes back,
 so a label swap that fails leaves it open, never shut for good.
 
@@ -479,29 +479,21 @@ before anything is said), and clears them when it lets go, unless something else
 the region says nothing. A press's own wait, the [send hold](#sending-a-form) or a hold for a reason the markup did not
 declare (a tracker's report), only changes the button: the press already told the visitor what is happening.
 
-A waiter says its own words there with `say(words)`, plain text; empty words say nothing. Words that mean the button is
-ready go with its release instead, so a screen reader never hears "ready" while another waiter still holds it:
+A waiter says its own words there with `say(words)`, plain text; empty words say nothing.
+
+`onceOpen(button, then)` runs `then` once, when the button really opens (another waiter may still hold it after its
+own release): at once if no reason holds the button now, otherwise when the last one lets go, whichever copy of the
+package (or hand-written script) lets it go, since it watches `data-held-by`, and never for a button that left the page
+first (a wall swapped in). Like `claim()`, it first takes up the declared waits no copy has taken up yet, so a button
+the server printed shut is never taken for open. Words that mean the button is ready are said through it, so a screen
+reader never hears "ready" while another waiter still holds it:
 
 ```js
-import {release, say} from '@ismailnakkar/ui-behaviours/hold';
+import {onceOpen, release, say} from '@ismailnakkar/ui-behaviours/hold';
 
-say(counting);                                       // said now
-release(button, 'ladder', {say: ready});             // said once the button is open
-```
-
-`say` on a release is said once, when the button opens: at once if this release opened it, otherwise when the last
-reason lets go, whichever copy of the package (or hand-written script) lets it go, since it watches `data-held-by`. A
-button that left the page before it opened (a wall swapped in) is never said open.
-
-`onceOpen(button, then)` is the same wait for anything else a waiter does when the button really opens (another waiter
-may still hold it after its own release): it runs `then` once, at once if no reason holds the button now, otherwise
-when the last one lets go, and never for a button that left the page first. Like `claim()`, it first takes up the
-declared waits no copy has taken up yet, so a button the server printed shut is never taken for open.
-
-```js
-import {onceOpen, release} from '@ismailnakkar/ui-behaviours/hold';
-
+say(counting);                                                  // said now
 release(button, 'ladder');
+onceOpen(button, () => say(ready));                             // said once the button is open
 onceOpen(button, () => button.dataset.ladderState = 'open');    // style the waiter's own states, never another's name
 ```
 
@@ -839,8 +831,7 @@ on every button (Tailwind v4's preflight does) and outweigh its weightless rule.
 `@import '…/disabled.css' layer(components);`, so the app's utilities still win. It sets only `opacity` and `cursor`:
 the pointer stays the app's to guard, so keep each `:hover`, `:focus` and `:active` rule of a button the hold can shut
 behind `:not(:disabled, [aria-disabled="true"])`, and a shut button never changes under the pointer. Its colours stay
-the app's too. The [range picker](#styling-the-picker)'s shut days and arrows follow `--disabled-opacity` by default
-(`--range-picker-disabled-opacity`).
+the app's too. The [range picker](#styling-the-picker)'s shut days and arrows follow `--disabled-opacity`.
 
 ## Range picker
 
@@ -995,7 +986,6 @@ any rule of yours wins; the ones defaulting to another property follow it.
 | `--range-picker-selected-background` | `#eef1ff` | The picked preset |
 | `--range-picker-band-background` | `--range-picker-selected-background` | The days between the ends |
 | `--range-picker-band-color` | `#2f48d4` | Their text |
-| `--range-picker-disabled-opacity` | `var(--disabled-opacity, 0.6)` | How far a shut day (out of the calendar's bounds, a picked one included) or arrow dims, in its own colours, with a not-allowed cursor and no hover: the app's one disabled value |
 | `--range-picker-radius` | `0.75rem` | The popover's corners |
 | `--range-picker-control-radius` | `0.5rem` | The presets', the days', the arrows' and the year select's corners |
 | `--range-picker-padding` | `1.25rem` | The popover's padding: set a smaller one under your phone width |
@@ -1037,25 +1027,14 @@ stylesheet does.
 | Import | Does |
 |---|---|
 | `installUiBehaviours()` | listens on the document for every behaviour above, opens the `data-open-on-load` dialogs, starts each [countdown](#counting-down-a-wait), shows each stepper at the step it opens at and keeps each scrolling table's [scrollbar insets](#scrollbars); later calls do nothing |
-| `copyText(text)` | the copy buttons' clipboard write: resolves to `true` when the clipboard took the text, `false` where `navigator.clipboard` is absent (plain http) or refuses |
 | `installSendHold()`, from `@ismailnakkar/ui-behaviours/send` | the [send hold](#sending-a-form) alone, with the page's hold boot (the guard, the [declared waits](#waiting-for-a-script)), for a page that runs no `installUiBehaviours()`; the entry installs nothing until called, and later calls do nothing |
-| `hold(button, reason, {busy, label, waitingLabel, afterPress})`, `release(button, reason, {say})`, `onceOpen(button, then)`, `claim(name)`, `declared(name, within)`, `say(words)`, from `@ismailnakkar/ui-behaviours/hold` | [hold a button](#holding-a-button) while something it waits for is pending and act once it really opens, [claim or find](#waiting-for-a-script) the buttons declared to wait for a script, and say a waiter's words in the status region; the entry installs nothing |
+| `hold(button, reason, {busy, label, waitingLabel, afterPress})`, `release(button, reason)`, `onceOpen(button, then)`, `claim(name)`, `declared(name, within)`, `say(words)`, from `@ismailnakkar/ui-behaviours/hold` | [hold a button](#holding-a-button) while something it waits for is pending and act once it really opens, [claim or find](#waiting-for-a-script) the buttons declared to wait for a script, and say a waiter's words in the status region; the entry installs nothing |
 | `post(url, body)` | `fetch()`es a `FormData` or `URLSearchParams` body to `url` as a POST that Laravel answers as an AJAX request; resolves to the `Response` |
 | `installRangePicker()`, from `@ismailnakkar/ui-behaviours/range-picker` | listens on the document for range pickers and writes those already on the page; later calls do nothing |
 | `@ismailnakkar/ui-behaviours/range-picker.css` | the range picker's [stylesheet](#styling-the-picker) |
 | `@ismailnakkar/ui-behaviours/scrollbar.css` | the `scrollbar` class's [stylesheet](#scrollbars) |
 | `@ismailnakkar/ui-behaviours/spinner.css` | the [busy spinner](#busy-spinner)'s ring on `data-busy-by` |
 | `@ismailnakkar/ui-behaviours/disabled.css` | the one [disabled look](#disabled-look) on a shut button |
-
-`copyText()` serves a page's own script, copying a link it just made:
-
-```js
-import {copyText} from '@ismailnakkar/ui-behaviours';
-
-if (!(await copyText(url))) {
-    field.select();
-}
-```
 
 `post()` serves a page script that sends a form itself. It sends `X-Requested-With: XMLHttpRequest` (so
 `$request->ajax()` holds), `Accept: application/json` (so a refusal comes back as JSON: a 422 with the field errors, not
@@ -1138,6 +1117,20 @@ test one opening on load, put its markup in place before installing, in a test f
 Run this package's suite with `npm test`: oxlint, then Vitest.
 
 ## Upgrading
+
+### From 2.1
+
+- `copyText()` is no longer exported: copy through a `data-copy` button, or call `navigator.clipboard.writeText()`
+  in the page's own script.
+- `release()` takes no `{say}` option: `release(button, reason, {say: words})` becomes `release(button, reason)`
+  then `onceOpen(button, () => say(words))`, from the same `@ismailnakkar/ui-behaviours/hold`; unlike `{say}`, that
+  speaks even when `reason` did not hold the button.
+- The [range picker](#styling-the-picker)'s shut days and arrows read `--disabled-opacity` directly:
+  `--range-picker-disabled-opacity` is gone; an app that set it dims through `--disabled-opacity`, the one disabled
+  value.
+- An app on `@ismailnakkar/visit-ladder` or laravel-captcha's widget needs visit-ladder `^0.9.0` and laravel-captcha
+  `^0.11.0` first: their earlier releases peer on `^2.0.0` only, and npm refuses the install.
+- Require `^3.0.0`.
 
 ### From 2.0
 

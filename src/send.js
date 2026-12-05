@@ -86,10 +86,8 @@ function notePresses(event) {
     }
 }
 
-// A button already disabled by the page (and held by no one) stays the page's: it is never held, so never opened. The
-// pressed button, or the first one when a script sent the form, is the one working: it shows the ring beside the
-// waiting words, so they never read as a stall, a second after the press (held.js's press wait), so a send answered
-// sooner shows neither. The others are only shut.
+// A button the page disabled (and no one holds) stays the page's: never held, so never opened. The pressed one, or the
+// first for a script's send, is the one working; the others are only shut.
 function holdButtons(form, pressed) {
     const buttons = submitButtons(form);
     const working = pressed ?? buttons[0];

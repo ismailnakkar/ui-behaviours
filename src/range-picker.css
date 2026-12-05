@@ -18,7 +18,6 @@
     --range-picker-on-accent-color: #fff;
     --range-picker-selected-background: #eef1ff;
     --range-picker-band-color: #2f48d4;
-    --range-picker-disabled-opacity: var(--disabled-opacity, 0.6);
     --range-picker-radius: 0.75rem;
     --range-picker-control-radius: 0.5rem;
     --range-picker-padding: 1.25rem;
@@ -190,7 +189,7 @@
 [data-range-picker] calendar-range::part(disabled):hover {
     background: var(--range-picker-background);
     color: var(--range-picker-arrow-color, var(--range-picker-muted-color));
-    opacity: var(--range-picker-disabled-opacity);
+    opacity: var(--disabled-opacity, 0.6);
     cursor: not-allowed;
 }
 
@@ -310,7 +309,7 @@
  * disabled look: their own colours (a picked one's band or end too, a preset reaching before the first day) dimmed.
  */
 [data-range-picker] calendar-month::part(day):disabled {
-    opacity: var(--range-picker-disabled-opacity);
+    opacity: var(--disabled-opacity, 0.6);
     cursor: not-allowed;
 }
 

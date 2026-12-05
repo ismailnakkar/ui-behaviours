@@ -48,18 +48,16 @@ describe('range-picker.css', () => {
             return start === -1 ? '' : css.slice(start, css.indexOf('}', start));
         };
 
-        it('dims by --range-picker-disabled-opacity, the app\'s --disabled-opacity (0.6) by default, with a not-allowed cursor', () => {
-            expect(defaultsBlock).toMatch(/--range-picker-disabled-opacity: var\(--disabled-opacity, 0\.6\);/);
-
+        it('dims by the app\'s --disabled-opacity (0.6 without one), with a not-allowed cursor', () => {
             for (const selector of ['[data-range-picker] calendar-month::part(day):disabled',
                 '[data-range-picker] calendar-range::part(disabled):hover']) {
-                expect(rule(selector)).toMatch(/opacity: var\(--range-picker-disabled-opacity\);/);
+                expect(rule(selector)).toMatch(/opacity: var\(--disabled-opacity, 0\.6\);/);
                 expect(rule(selector)).toMatch(/cursor: not-allowed;/);
             }
         });
 
-        it('keeps its own colours: no disabled colour of its own', () => {
-            expect(css).not.toMatch(/--range-picker-disabled-(color|band|end)/);
+        it('keeps its own colours: no disabled colour or value of its own', () => {
+            expect(css).not.toMatch(/--range-picker-disabled-/);
             expect(css).not.toMatch(/calendar-month::part\(disabled\)/);
         });
 

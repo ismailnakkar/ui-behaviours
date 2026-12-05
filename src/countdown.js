@@ -3,7 +3,7 @@
  * cooldown) shows the seconds left in its words and opens at zero. Display only: the server enforces the wait.
  */
 import {addReason, HELD, liftHold, placeHold, reasons} from './held.js';
-import {adoptDeclaredWaits, CLAIMED, declaredFor} from './waits.js';
+import {adoptDeclaredWaits, CLAIMED, declared} from './waits.js';
 
 /** The declared wait the countdown claims. */
 const COOLDOWN = 'cooldown';
@@ -15,12 +15,12 @@ const SECOND_MS = 1000;
 
 /**
  * Claims the page's cooldown buttons that carry data-countdown-seconds, the others left to their own waiter, and
- * counts each down. Runs right after the declared waits are taken up, so it claims before their 5 s let-go.
+ * counts each down.
  */
 export function installCountdowns() {
     adoptDeclaredWaits(document);
 
-    for (const button of declaredFor(document, COOLDOWN)) {
+    for (const button of declared(COOLDOWN)) {
         if (button.hasAttribute('data-countdown-seconds') && reasons(button, HELD).includes(COOLDOWN)) {
             addReason(button, CLAIMED, COOLDOWN);
             // From the monotonic clock, not a tick count: a background tab's throttled timers never make it lag.

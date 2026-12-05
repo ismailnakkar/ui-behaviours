@@ -628,7 +628,7 @@ describe('say', () => {
     });
 });
 
-describe('release with words to say', () => {
+describe('ready words, said with onceOpen', () => {
     // A MutationObserver reports after the task that changed the button.
     const settled = () => new Promise((resolve) => setTimeout(resolve));
 
@@ -639,22 +639,14 @@ describe('release with words to say', () => {
         return [document.querySelector('[data-hold-status]'), document.querySelector('button')];
     };
 
-    it('says them at once when the release opens the button', () => {
-        const [status, pay] = page();
-        hold(pay, 'ladder', {busy: true});
-
-        release(pay, 'ladder', {say: 'Your link is ready'});
-
-        expect(pay.disabled).toBe(false);
-        expect(status.textContent).toBe('Your link is ready');
-    });
-
-    it('says them in place of the released reason\'s own words', () => {
+    it('says them at once, in place of the released reason\'s own words, when the release opens the button', () => {
         const [status, pay] = page();
         hold(pay, 'ladder', {label: 'Please wait'});
 
-        release(pay, 'ladder', {say: 'Your link is ready'});
+        release(pay, 'ladder');
+        onceOpen(pay, () => say('Your link is ready'));
 
+        expect(pay.disabled).toBe(false);
         expect(status.textContent).toBe('Your link is ready');
     });
 
@@ -663,85 +655,14 @@ describe('release with words to say', () => {
         hold(pay, 'ladder');
         hold(pay, 'captcha');
 
-        release(pay, 'ladder', {say: 'Your link is ready'});
-        await settled();
-        expect(status.textContent).toBe('');
-
-        release(pay, 'captcha');
-        await settled();
-        expect(status.textContent).toBe('Your link is ready');
-    });
-
-    // Another copy of the package (a bundled one) or a hand-written script lets go through the attribute alone.
-    it('hears a hold lifted by another copy', async () => {
-        const [status, pay] = page();
-        hold(pay, 'ladder');
-        pay.setAttribute('data-held-by', 'ladder captcha');
-
-        release(pay, 'ladder', {say: 'Your link is ready'});
-        pay.removeAttribute('data-held-by');
-        await settled();
-
-        expect(status.textContent).toBe('Your link is ready');
-    });
-
-    it('says them once only', async () => {
-        const [status, pay] = page();
-        hold(pay, 'ladder');
-        hold(pay, 'captcha');
-        release(pay, 'ladder', {say: 'Your link is ready'});
-        release(pay, 'captcha');
-        await settled();
-
-        status.textContent = '';
-        hold(pay, 'request');
-        release(pay, 'request');
-        await settled();
-
-        expect(status.textContent).toBe('');
-    });
-
-    it('never says them for a button that left the page before it opened', async () => {
-        const [status, pay] = page();
-        hold(pay, 'ladder');
-        hold(pay, 'captcha');
-        release(pay, 'ladder', {say: 'Your link is ready'});
-
-        pay.remove();
-        release(pay, 'captcha');
-        await settled();
-
-        expect(status.textContent).toBe('');
-    });
-
-    it('never says them for a button released after it left the page', () => {
-        const [status, pay] = page();
-        hold(pay, 'ladder');
-
-        pay.remove();
-        release(pay, 'ladder', {say: 'Your link is ready'});
-
-        expect(status.textContent).toBe('');
-    });
-
-    it('says nothing for a reason that does not hold the button', async () => {
-        const [status, pay] = page();
-
-        release(pay, 'ladder', {say: 'Your link is ready'});
-        await settled();
-
-        expect(status.textContent).toBe('');
-    });
-
-    it('releases as before without them', () => {
-        const [status, pay] = page();
-        hold(pay, 'ladder');
-
-        release(pay, 'ladder', {say: ''});
         release(pay, 'ladder');
-
-        expect(pay.disabled).toBe(false);
+        onceOpen(pay, () => say('Your link is ready'));
+        await settled();
         expect(status.textContent).toBe('');
+
+        release(pay, 'captcha');
+        await settled();
+        expect(status.textContent).toBe('Your link is ready');
     });
 });
 

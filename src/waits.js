@@ -31,8 +31,11 @@ export function isDeclared(button, name) {
     return reasons(button, WAIT_FOR).includes(name);
 }
 
-/** The buttons within `within` (a document or an element) declared to wait for `name`. */
-export function declaredFor(within, name) {
+/**
+ * The buttons within `within` (a document or an element) declared to wait for `name`, held or not: a waiter's own
+ * buttons once its wait let go too, which claim() no longer returns.
+ */
+export function declared(name, within = document) {
     return [...within.querySelectorAll(DECLARED)].filter((button) => isDeclared(button, name));
 }
 
