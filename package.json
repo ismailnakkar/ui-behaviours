@@ -1,7 +1,7 @@
 {
     "name": "@ismailnakkar/ui-behaviours",
-    "version": "3.0.0",
-    "description": "Page behaviours from plain HTML attributes (copy with a spoken result, confirm, submit once or on a change, buttons that wait for scripts or count a wait down, native dialogs, steps, show by a radio, checkbox or select, check all, autoselect, dismiss a banner, light-dismiss a details menu), a Laravel-ready post(), a date range picker over Cally with an optional stylesheet, an optional scrollbar stylesheet, an optional busy spinner stylesheet and an optional disabled look stylesheet.",
+    "version": "3.1.0",
+    "description": "Page behaviours from plain HTML attributes (copy with a spoken result, confirm, submit once or on a change, buttons that wait for scripts or count a wait down, native dialogs, steps, show by a radio, checkbox or select, check all, autoselect, dismiss a banner, light-dismiss a details menu), a Laravel-ready post(), a date range picker over Cally with an optional stylesheet, an optional scrollbar stylesheet, an optional busy spinner stylesheet, an optional disabled look stylesheet and an optional status region stylesheet.",
     "keywords": [
         "clipboard",
         "dialog",
@@ -64,6 +64,10 @@
         "./disabled.css": {
             "types": "./src/disabled.d.css.ts",
             "default": "./src/disabled.css"
+        },
+        "./status.css": {
+            "types": "./src/status.d.css.ts",
+            "default": "./src/status.css"
         }
     },
     "files": [
@@ -74,7 +78,8 @@
         "./src/range-picker.css",
         "./src/scrollbar.css",
         "./src/spinner.css",
-        "./src/disabled.css"
+        "./src/disabled.css",
+        "./src/status.css"
     ],
     "publishConfig": {
         "access": "public"
@@ -83,7 +88,7 @@
         "test": "oxlint --deny-warnings && vitest run"
     },
     "peerDependencies": {
-        "cally": "^0.9.2"
+        "cally": "^0.9.2 || ^0.10.1"
     },
     "peerDependenciesMeta": {
         "cally": {
@@ -91,7 +96,7 @@
         }
     },
     "devDependencies": {
-        "cally": "^0.9.2",
+        "cally": "^0.10.1",
         "happy-dom": "^21.0.4",
         "oxlint": "^1.95.0",
         "vitest": "^5.1.0"

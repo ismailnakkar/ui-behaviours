@@ -9,8 +9,8 @@ added later works too. A `post()` helper sends a page script's request the way L
 
 A date range picker over [Cally](https://wicky.nillia.ms/cally/) has its own entry, so pages without one never load the
 calendar, and an optional stylesheet themed by custom properties. A second optional stylesheet draws
-[scrollbars](#scrollbars) that stay in sight, and a third a [busy spinner](#busy-spinner) on waiting buttons. Nothing
-else ships styles, and nothing ships wording: the app styles the
+[scrollbars](#scrollbars) that stay in sight, a third a [busy spinner](#busy-spinner) on waiting buttons, a fourth the
+one [disabled look](#disabled-look) and a fifth hides the [status region](#status-region). Nothing else ships styles, and nothing ships wording: the app styles the
 states the package sets, and every word comes from the app's markup.
 
 ## Install
@@ -19,8 +19,8 @@ states the package sets, and every word comes from the app's markup.
 npm i @ismailnakkar/ui-behaviours
 ```
 
-The behaviours have no dependencies. The [range picker](#range-picker) needs Cally 0.9.2 or a later 0.9 release, an
-optional peer dependency (`npm i cally`). Type declarations are included.
+The behaviours have no dependencies. The [range picker](#range-picker) needs Cally 0.9.2 or a later 0.9 release, or 0.10.1
+or a later 0.10 release, an optional peer dependency (`npm i cally`). Type declarations are included.
 
 ## Usage
 
@@ -40,12 +40,13 @@ give the app one disabled look, shared by every button kind, on `[aria-disabled=
 Tailwind button has neither of its own): import the [disabled look](#disabled-look)'s `disabled.css`, or write the
 app's own rule; import the [busy spinner](#busy-spinner)'s `spinner.css`, whose ring the
 pressed button shows while its form sends (from a second after the press); print the words it shows beside the ring on
-`<html>`, translated; and print one status region, where a wait's words are said to screen readers:
+`<html>`, translated; and print one status region, where a wait's words are said to screen readers, hidden from
+sight by the [status region](#status-region)'s `status.css` or the app's own rule:
 
 ```blade
 <html lang="{{ app()->getLocale() }}" data-waiting-label="{{ __('Loading…') }}">
 …
-<p role="status" data-hold-status class="sr-only"></p>
+<p role="status" data-hold-status></p>
 ```
 
 Then mark up the page:
@@ -833,6 +834,29 @@ the pointer stays the app's to guard, so keep each `:hover`, `:focus` and `:acti
 behind `:not(:disabled, [aria-disabled="true"])`, and a shut button never changes under the pointer. Its colours stay
 the app's too. The [range picker](#styling-the-picker)'s shut days and arrows follow `--disabled-opacity`.
 
+## Status region
+
+The status region stylesheet hides the layout's `[data-hold-status]` region from sight and keeps it in the
+accessibility tree, so a declared wait's words ([Holding a button](#holding-a-button)) are said and never seen: clipped
+to nothing and out of the flow, never `display: none` or `hidden`, which would take it from screen readers too. Import
+it once, from the page's script or the app's CSS, and print the region bare, no class:
+
+```js
+import '@ismailnakkar/ui-behaviours/status.css';
+```
+
+```css
+@import '@ismailnakkar/ui-behaviours/status.css';
+```
+
+```blade
+<p role="status" data-hold-status></p>
+```
+
+The selector sits in `:where()`, at no specificity, so an app's rule on the same property wins: drop the import, or
+override it, to show the region. In a layered app, import it into a layer after the framework's base, as the
+[disabled look](#disabled-look) is.
+
 ## Range picker
 
 A date range for a GET form: a button opens a native popover with the app's preset ranges beside a Cally
@@ -1035,6 +1059,7 @@ stylesheet does.
 | `@ismailnakkar/ui-behaviours/scrollbar.css` | the `scrollbar` class's [stylesheet](#scrollbars) |
 | `@ismailnakkar/ui-behaviours/spinner.css` | the [busy spinner](#busy-spinner)'s ring on `data-busy-by` |
 | `@ismailnakkar/ui-behaviours/disabled.css` | the one [disabled look](#disabled-look) on a shut button |
+| `@ismailnakkar/ui-behaviours/status.css` | hides the [status region](#status-region) from sight, never from screen readers |
 
 `post()` serves a page script that sends a form itself. It sends `X-Requested-With: XMLHttpRequest` (so
 `$request->ajax()` holds), `Accept: application/json` (so a refusal comes back as JSON: a 422 with the field errors, not
@@ -1117,6 +1142,13 @@ test one opening on load, put its markup in place before installing, in a test f
 Run this package's suite with `npm test`: oxlint, then Vitest.
 
 ## Upgrading
+
+### From 3.0
+
+- New: [`status.css`](#status-region) hides the `[data-hold-status]` region from sight. Nothing to change; an app that
+  hides the region with its own class or rule may import it, print the region bare and drop its own.
+- The [range picker](#range-picker) accepts Cally 0.10.1 or a later 0.10 release beside 0.9.
+- Require `^3.1.0` to use either.
 
 ### From 2.1
 
