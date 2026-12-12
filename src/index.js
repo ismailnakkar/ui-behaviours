@@ -6,6 +6,8 @@ import {installScrollbarInsets} from './scrollbar.js';
 import {installSendHold} from './send.js';
 import {installSteps} from './steps.js';
 
+export {startCountdown} from './countdown.js';
+
 const COPY_FLASH_MS = 1500;
 
 const COPIED = 'data-copied';

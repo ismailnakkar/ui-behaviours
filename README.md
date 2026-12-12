@@ -11,7 +11,8 @@ A date range picker over [Cally](https://wicky.nillia.ms/cally/) has its own ent
 calendar, and an optional stylesheet themed by custom properties. A second optional stylesheet draws
 [scrollbars](#scrollbars) that stay in sight, a third a [busy spinner](#busy-spinner) on waiting buttons, a fourth the
 one [disabled look](#disabled-look) and a fifth hides the [status region](#status-region). Nothing else ships styles, and nothing ships wording: the app styles the
-states the package sets, and every word comes from the app's markup.
+states the package sets, and every word comes from the app's markup (a countdown's time left from the browser's
+`Intl`, in the page's language).
 
 ## Install
 
@@ -61,6 +62,7 @@ Then mark up the page:
 | [`data-waiting-label="words"`](#sending-a-form) | `<html>`, a form or a submit button | the words the pressed button shows while its form sends |
 | [`data-wait-for="names"`](#waiting-for-a-script) | a button printed `disabled` | keeps it shut until the scripts named let go, 5 seconds at most for one that never comes |
 | [`data-countdown-seconds="n"`](#counting-down-a-wait) | a button printed `disabled data-wait-for="cooldown"` | counts the wait down in `data-countdown-words`, then opens the button |
+| [`data-countdown-locale="tag"`](#counting-down-a-wait) | a counting button | the language its `:time` is written in, in place of the page's |
 | [`data-hold-status`](#holding-a-button) | the layout's `role="status"` region | where a wait's words are said |
 | [`data-submit-on-change`](#data-submit-on-change) | a select, a checkbox or a radio in a form | submits the form when it changes |
 | [`data-show-modal="id"`](#data-show-modalid) | a button or a link | opens the dialog with that id as a modal |
@@ -439,7 +441,7 @@ try {
 captcha loading) or a send after its press (a page script's request, a tracker's report). A wait on the visitor (a
 captcha asking for its tick) or on a service that is down stays plain: shut, with its own label and no ring. Give words
 only with the ring, so they never read as a stall; a cooldown's [countdown](#counting-down-a-wait) is the one plain wait
-with words, as its seconds going down never read as one. `waitingLabel: true` shows the page's waiting words in place of
+with words, as its time going down never reads as one. `waitingLabel: true` shows the page's waiting words in place of
 the button's label (an `<input>`'s value): the closest `data-waiting-label`, as the [send hold](#sending-a-form) finds
 it; none, or an empty one, keeps the button's label beside the ring. `label`, a non-empty string from the app's markup,
 shows those words instead, and wins when both are given. A later labelled hold replaces the words, and they stay until
@@ -555,34 +557,61 @@ After the press, the [send hold](#sending-a-form) holds the button again, by its
 
 ### Counting down a wait
 
-A button shut for a short wait the server knows the length of (a resend's cooldown) declares the `cooldown` wait and
-carries the seconds left and the words that show them, `:seconds` standing for the number:
+A button shut for a wait the server knows the length of (a resend's cooldown, a password lockout) declares the
+`cooldown` wait and carries the seconds left and the words that show them, `:time` standing for the time left written
+out (`2 minutes, 5 seconds`):
 
 ```blade
 <button type="submit" disabled autocomplete="off" data-wait-for="cooldown" data-countdown-seconds="{{ $secondsLeft }}"
-        data-countdown-words="{{ __('Send a new code in :seconds s') }}">{{ __('Send a new code') }}</button>
+        data-countdown-words="{{ __('Send a new code in :time') }}">{{ __('Send a new code') }}</button>
 ```
 
 `installUiBehaviours()` claims it as it boots, before the 5-second let-go, and holds it plain (no ring: the visitor
-waits, nothing is working) with the words in place of its label, the number going down each second. At zero it lets
+waits, nothing is working) with the words in place of its label, the time going down each second. At zero it lets
 `cooldown` go, and the button opens with its own label unless another waiter still holds it. Seconds of `0` or less, or
-not a number, open it at once. The seconds left follow the clock, not a count of ticks, so a background tab's late
-timers never leave it behind. The words are not said in the status region each second: a screen reader hears them on
-the button.
+not a number, open it at once. The time left follows the clock, not a count of ticks, so a background tab's late timers
+never leave it behind. The words are not said in the status region each second: a screen reader hears them on the
+button.
+
+`:time` is the browser's `Intl.DurationFormat` in its `long` style: hours, minutes and seconds in full words, a unit at
+zero left out (`1 hour, 5 seconds`), as the language writes them (`2 minutes et 5 secondes`, `دقيقتان و5 ثوان`). Its
+language is the button's `data-countdown-locale`, else its closest `lang` (the page's `<html lang>`), else the
+browser's; any BCP 47 tag, so a page that writes Arabic with Latin digits passes `ar-u-nu-latn`, and a tag that is not
+one falls to the next. A browser without `Intl.DurationFormat` shows the time as digits, `1:02:05`, or `2:05` under the
+hour.
 
 So the words show from the first paint, print the button in its waiting look as well, the
-[hold protocol](#the-hold-protocol)'s way:
+[hold protocol](#the-hold-protocol)'s way, with the time the server writes for that first second (in a Laravel app,
+laravel-ui-behaviours' `<x-ui-behaviours::cooldown-button>` prints this button whole, `:time` included, from `^3.0.0`):
 
 ```blade
 <button type="submit" disabled autocomplete="off" data-wait-for="cooldown" data-countdown-seconds="{{ $secondsLeft }}"
-        data-countdown-words="{{ __('Send a new code in :seconds s') }}" data-label-by="cooldown"><template
-        data-idle-label>{{ __('Send a new code') }}</template>{{ __('Send a new code in :seconds s', ['seconds' => $secondsLeft]) }}</button>
+        data-countdown-words="{{ __('Send a new code in :time') }}" data-label-by="cooldown"><template
+        data-idle-label>{{ __('Send a new code') }}</template>{{ __('Send a new code in :time', ['time' => $timeLeft]) }}</button>
 ```
 
-Print it only while the wait runs. A longer block (a cap reached for the hour) is no countdown: print the button
-`disabled` with the line that says why under it, and nothing ticks. The count is display only: the server still refuses
-a send before the wait is over. A `cooldown` button without `data-countdown-seconds` is left to a waiter of the page's
-own.
+Print it only while the wait runs. A resend held back by a cap (three codes an hour, a daily cap) is no countdown, nor
+is a block with no end the visitor can wait out (a plan's cap): print the button `disabled` with the line that says why
+under it, and nothing ticks. The count is display only: the server still refuses a send before the wait is over. A
+`cooldown` button without `data-countdown-seconds` is left to a waiter of the page's own.
+
+A page script starts the same countdown on a button of its own, printed without `data-countdown-seconds` (a button
+that only shuts once an answer comes), with `startCountdown(button, seconds)`, on a page with or without
+`installUiBehaviours()`. It takes up the page's declared waits first, as a boot does, so a button printed
+`data-wait-for="cooldown"` opens at zero whenever the behaviours install. It holds the button for `cooldown`, claimed,
+so the 5-second let-go leaves it, counts down in its `data-countdown-words` and lets go at zero, and returns nothing. A
+second start on the button replaces the first; `release(button, 'cooldown')`, from `@ismailnakkar/ui-behaviours/hold`,
+stops it with the button open.
+
+At zero, every countdown, printed or started, fires `ui-behaviours:countdown-end` on its button, bubbling, once it let
+`cooldown` go; a countdown stopped first fires nothing. Listen before the start: seconds of `0` or less fire it at once.
+
+```js
+import {startCountdown} from '@ismailnakkar/ui-behaviours';
+
+button.addEventListener('ui-behaviours:countdown-end', () => button.replaceWith(startAgain.content.cloneNode(true)));
+startCountdown(button, answer.retryAfter);
+```
 
 ### The hold protocol
 
@@ -1053,6 +1082,7 @@ stylesheet does.
 | `installUiBehaviours()` | listens on the document for every behaviour above, opens the `data-open-on-load` dialogs, starts each [countdown](#counting-down-a-wait), shows each stepper at the step it opens at and keeps each scrolling table's [scrollbar insets](#scrollbars); later calls do nothing |
 | `installSendHold()`, from `@ismailnakkar/ui-behaviours/send` | the [send hold](#sending-a-form) alone, with the page's hold boot (the guard, the [declared waits](#waiting-for-a-script)), for a page that runs no `installUiBehaviours()`; the entry installs nothing until called, and later calls do nothing |
 | `hold(button, reason, {busy, label, waitingLabel, afterPress})`, `release(button, reason)`, `onceOpen(button, then)`, `claim(name)`, `declared(name, within)`, `say(words)`, from `@ismailnakkar/ui-behaviours/hold` | [hold a button](#holding-a-button) while something it waits for is pending and act once it really opens, [claim or find](#waiting-for-a-script) the buttons declared to wait for a script, and say a waiter's words in the status region; the entry installs nothing |
+| `startCountdown(button, seconds)` | [counts](#counting-down-a-wait) `seconds` down on a button in its `data-countdown-words`, held for `cooldown` and claimed, and opens it at zero with a `ui-behaviours:countdown-end` event; returns nothing |
 | `post(url, body)` | `fetch()`es a `FormData` or `URLSearchParams` body to `url` as a POST that Laravel answers as an AJAX request; resolves to the `Response` |
 | `installRangePicker()`, from `@ismailnakkar/ui-behaviours/range-picker` | listens on the document for range pickers and writes those already on the page; later calls do nothing |
 | `@ismailnakkar/ui-behaviours/range-picker.css` | the range picker's [stylesheet](#styling-the-picker) |
@@ -1080,8 +1110,9 @@ if (response.status === 422) {
 
 ## Events
 
-The package fires none of its own. A dialog's native `close` fires when a close button or the backdrop closes it, a
-`data-dropdown`'s native `toggle` when it closes, the range picker's radios fire the native `change`, and a
+The package fires one of its own: `ui-behaviours:countdown-end`, a plain bubbling `Event` on a button whose
+[countdown](#counting-down-a-wait) reached zero. A dialog's native `close` fires when a close button or the backdrop
+closes it, a `data-dropdown`'s native `toggle` when it closes, the range picker's radios fire the native `change`, and a
 `data-submit-on-change` field's form the native `submit`. Cally's `change` and `rangestart` do not bubble: listen to
 them in the capture phase, as the package does.
 
@@ -1133,7 +1164,10 @@ apply a disabled `<fieldset>` to `:disabled`, as a browser would; the package do
 
 A [countdown](#counting-down-a-wait) starts as the page boots and ticks on the timers: with fake timers (which fake
 `performance.now()` too), put its markup in place, install, then `vi.advanceTimersByTime(1000)` a tick, and its
-seconds for the button to open.
+seconds for the button to open. `startCountdown()` ticks the same way. `:time` is written by the test runner's
+`Intl.DurationFormat` (Node 23 or later): French keeps a number with its unit by a no-break space (`5\u00A0secondes`).
+To test the digits a browser without it shows, stub it away before the countdown starts
+(`vi.stubGlobal('Intl', Object.create(Intl, {DurationFormat: {value: undefined}}))`).
 
 A stepper needs nothing more: happy-dom and jsdom check `required` fields and send a form with `requestSubmit()`. To
 test one opening on load, put its markup in place before installing, in a test file of its own or after
@@ -1142,6 +1176,17 @@ test one opening on load, put its markup in place before installing, in a test f
 Run this package's suite with `npm test`: oxlint, then Vitest.
 
 ## Upgrading
+
+### From 3.1
+
+- A [countdown](#counting-down-a-wait)'s words take `:time` alone, the time left written out in the page's language
+  (`data-countdown-locale` for another): `:seconds` is no longer filled, and shows as written. Move every translation
+  of the words, and of the label printed for the first paint (laravel-ui-behaviours `^3.0.0` fills `:time` there), from
+  `:seconds` to `:time`, and drop the app's own minutes-and-seconds wording:
+  `'Resend in :seconds s'` becomes `'Resend in :time'`.
+- New: `startCountdown(button, seconds)` starts a countdown from a page script, and every countdown fires
+  `ui-behaviours:countdown-end` on its button at zero: a page script that counts a wait down itself can move to them.
+- Require `^4.0.0`.
 
 ### From 3.0
 
