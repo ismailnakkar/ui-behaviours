@@ -60,7 +60,6 @@ export function reasons(button, name) {
     return (button.getAttribute(name) ?? '').split(' ').filter(Boolean);
 }
 
-/** Adds `reason` to the button's list `name`, once. */
 export function addReason(button, name, reason) {
     write(button, name, with_(reasons(button, name), reason));
 }
@@ -176,7 +175,6 @@ export function liftHold(button, reason) {
     return true;
 }
 
-/** Blocks a held button the page's way: aria-disabled on a guarded page, native disabled elsewhere; never both. */
 export function block(button) {
     if (button.ownerDocument.documentElement.hasAttribute(GUARD)) {
         button.setAttribute(ARIA_DISABLED, 'true');

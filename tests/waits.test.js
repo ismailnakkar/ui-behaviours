@@ -135,6 +135,24 @@ describe('declared waits', () => {
         expect(button.disabled).toBe(true);
     });
 
+    // A fragment fetched into a dialog, a form a script inserts: its own 5 s, though the boot's let-go already ran.
+    it('let go 5 s after the claim that took up a button printed after the boot\'s let-go', async () => {
+        page('<button disabled data-wait-for="captcha">Sign in</button>');
+        const {claim, installSendHold} = await copy();
+        installSendHold();
+        vi.advanceTimersByTime(6_000);
+        document.body.insertAdjacentHTML('beforeend', '<button disabled data-wait-for="ladder captcha">Get link</button>');
+        const button = document.body.lastElementChild;
+
+        expect(claim('ladder')).toEqual([button]);
+
+        vi.advanceTimersByTime(4_999);
+        expect(button.dataset.heldBy).toBe('ladder captcha');
+
+        vi.advanceTimersByTime(1);
+        expect(button.dataset.heldBy).toBe('ladder');
+    });
+
     it('are seen by every copy: one boots, another claims, the first one\'s let-go leaves the claim', async () => {
         const button = page();
         (await copy()).installSendHold();

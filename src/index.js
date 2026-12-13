@@ -59,7 +59,6 @@ export const installUiBehaviours = once(() => {
     installScrollbarInsets();
 });
 
-
 /**
  * X-Requested-With makes it $request->ajax(); Accept has Laravel answer a refusal (422, 419) as JSON, not a redirect;
  * the page's language serves a route with none in its URL, where the browser's own would win.

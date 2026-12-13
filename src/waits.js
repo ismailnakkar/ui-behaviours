@@ -1,8 +1,9 @@
 /*
  * Declared waits (README, "Waiting for a script"): the server prints a button shut, `disabled data-wait-for="ladder
  * captcha"`, so it is closed before any script runs; the first copy of this package to boot turns each name into a
- * hold, its waiter claims it and lets go when done, and a name nobody claims lets go 5 s after that first boot, so a
- * blocked script never traps the visitor. Every step is written on the button, so any copy, booting in any order, sees it.
+ * hold, its waiter claims it and lets go when done, and a name nobody claims lets go 5 s after the boot or claim that
+ * took the button up, so a blocked script never traps the visitor. Every step is written on the button, so any copy,
+ * booting in any order, sees it.
  */
 import {closestTo} from './helpers.js';
 import {block, GUARD, HELD, isHeld, liftHold, reasons, takeHold} from './held.js';
@@ -17,14 +18,13 @@ export const CLAIMED = 'data-claimed-by';
 const ADOPTED = 'data-waits-adopted';
 
 /**
- * From a copy's first boot or claim: a declared wait nobody claimed by then lets go. Counted from there, not from the
- * page's start, so a bundle that loads late (a slow connection) still lets its own waiters claim right after its boot.
+ * From the boot or claim that took the button up: a declared wait nobody claimed by then lets go. Counted from there,
+ * not from the page's start, so a bundle that loads late (a slow connection) still lets its own waiters claim right
+ * after its boot.
  */
 const UNCLAIMED_MS = 5000;
 
 const DECLARED = `button[${WAIT_FOR}], input[${WAIT_FOR}]`;
-
-let letGoTimer = null;
 
 /** Whether the markup declared the button to wait for `name`: a wait before the press, not a press's own. */
 export function isDeclared(button, name) {
@@ -52,13 +52,12 @@ export function adoptDeclaredWaits(document) {
     }
 
     if (fresh.length > 0) {
-        // One timer a copy: at the mark it lets go of every unclaimed wait on the page, whoever took it up.
-        letGoTimer ??= setTimeout(() => letGoUnclaimed(document), UNCLAIMED_MS);
+        setTimeout(() => letGoUnclaimed(fresh), UNCLAIMED_MS);
     }
 }
 
-function letGoUnclaimed(document) {
-    for (const button of document.querySelectorAll(`[${ADOPTED}]`)) {
+function letGoUnclaimed(buttons) {
+    for (const button of buttons) {
         const claimed = reasons(button, CLAIMED);
 
         for (const name of reasons(button, WAIT_FOR)) {

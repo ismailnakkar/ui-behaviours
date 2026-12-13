@@ -530,14 +530,14 @@ buttons.forEach((button) => hold(button, 'captcha'));
 buttons.forEach((button) => release(button, 'captcha'));
 ```
 
-A name nobody claims within 5 seconds of the first boot or claim lets go, so a blocked or broken script never traps the
-visitor, and a waiter that claims after that gets nothing: it never shuts a button the visitor already has. The 5
-seconds count from there, not from the page's start, so a bundle that loads late on a slow connection still holds the
-button for the waiters it carries. Waiters run in any order and from any bundle: a claim that runs before the page boots
-takes the declared waits up itself, and every step is written on the button, so each copy of the package sees the
-others'. Call `claim()` once the page is parsed (a module, a deferred script, or `DOMContentLoaded`): a button printed
-later is not in its answer. `autocomplete="off"` keeps Firefox from bringing the printed `disabled` back on a reload or
-a Back without the cache.
+A name nobody claims within 5 seconds of the boot or claim that took the button up lets go, so a blocked or broken
+script never traps the visitor, and a waiter that claims after that gets nothing: it never shuts a button the visitor
+already has. The 5 seconds count from there, not from the page's start, so a bundle that loads late on a slow connection
+still holds the button for the waiters it carries. Waiters run in any order and from any bundle: a claim that runs
+before the page boots takes the declared waits up itself, and every step is written on the button, so each copy of the
+package sees the others'. Call `claim()` once the page is parsed (a module, a deferred script, or `DOMContentLoaded`): a
+button printed later is not in its answer. `autocomplete="off"` keeps Firefox from bringing the printed `disabled` back
+on a reload or a Back without the cache.
 
 A button that waits from its first paint can be printed in its waiting look, so its ready label never shows before the
 script runs: the ring's mark and the words, with the idle label kept as the [hold protocol](#the-hold-protocol) keeps
@@ -1158,9 +1158,8 @@ counts from the click. Check `aria-disabled="true"` (native `disabled` where the
 
 The [declared waits](#waiting-for-a-script) are taken up when the page boots, or by the first `claim()`, and the
 unclaimed ones let go 5 seconds later: with fake timers, `vi.advanceTimersByTime(5000)` for the let-go. Put the markup
-in place before installing. A copy of the package sets its 5-second timer once, so a test that starts the clock again
-takes a fresh copy (`vi.resetModules()`, then `import()`). happy-dom keeps image buttons in `form.elements` and does not
-apply a disabled `<fieldset>` to `:disabled`, as a browser would; the package does not rely on either.
+in place before installing. happy-dom keeps image buttons in `form.elements` and does not apply a disabled `<fieldset>`
+to `:disabled`, as a browser would; the package does not rely on either.
 
 A [countdown](#counting-down-a-wait) starts as the page boots and ticks on the timers: with fake timers (which fake
 `performance.now()` too), put its markup in place, install, then `vi.advanceTimersByTime(1000)` a tick, and its
@@ -1186,6 +1185,8 @@ Run this package's suite with `npm test`: oxlint, then Vitest.
   `'Resend in :seconds s'` becomes `'Resend in :time'`.
 - New: `startCountdown(button, seconds)` starts a countdown from a page script, and every countdown fires
   `ui-behaviours:countdown-end` on its button at zero: a page script that counts a wait down itself can move to them.
+- An app on `@ismailnakkar/visit-ladder` or laravel-captcha's widget needs visit-ladder `^0.9.2` and laravel-captcha
+  `^0.12.1` first: their earlier releases peer on `^2.0.0 || ^3.0.0` only, and npm refuses the install.
 - Require `^4.0.0`.
 
 ### From 3.0

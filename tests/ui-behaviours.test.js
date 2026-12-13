@@ -622,6 +622,7 @@ describe('the send hold', () => {
         expect(document.querySelector('form').hasAttribute('data-submitting')).toBe(false);
         expect(submit(button)).toBe(true);
     });
+
     // The page is on its way out, and the browser shows its own progress: nothing is said.
     it('says nothing in the status region', () => {
         vi.useFakeTimers();
@@ -635,7 +636,6 @@ describe('the send hold', () => {
         expect(document.querySelector('[data-hold-status]').textContent).toBe('');
     });
 });
-
 
 function change(box) {
     box.dispatchEvent(new Event('change', {bubbles: true}));
