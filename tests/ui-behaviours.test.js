@@ -710,6 +710,50 @@ describe('data-autoselect', () => {
             expect([field.selectionStart, field.selectionEnd]).toEqual([0, field.value.length]);
         }
     });
+
+    // As showModal() focuses a reopened dialog's autofocus field: typing then replaces the marker, not prefixes it.
+    it('selects the whole value when a script focuses the field', () => {
+        document.body.innerHTML = `
+            <input type="password" value="marker-1f3a" data-autoselect>
+            <textarea data-autoselect>https://exe.io/a</textarea>`;
+
+        for (const field of document.querySelectorAll('[data-autoselect]')) {
+            field.setSelectionRange(0, 0);
+            field.focus();
+
+            expect([field.selectionStart, field.selectionEnd]).toEqual([0, field.value.length]);
+        }
+    });
+
+    // Chromium gives the field focus again, with a focusin, as its window or tab comes back: what was typed stays.
+    it('leaves the text as it was when the window comes back to the field', () => {
+        document.body.innerHTML = '<input type="password" value="marker-1f3a" data-autoselect>';
+        const field = document.querySelector('input');
+
+        field.focus();
+        field.value = 'new';
+        field.setSelectionRange(3, 3);
+        window.dispatchEvent(new FocusEvent('blur'));
+        field.dispatchEvent(new FocusEvent('focusin', {bubbles: true}));
+
+        expect([field.selectionStart, field.selectionEnd]).toEqual([3, 3]);
+
+        field.blur();
+        field.focus();
+
+        expect([field.selectionStart, field.selectionEnd]).toEqual([0, 3]);
+    });
+
+    // WebKit's release would collapse focusin's selection to a caret after the click.
+    it('cancels the mouseup on the field, and only there', () => {
+        document.body.innerHTML = `
+            <input type="text" value="https://exe.io/abcd" readonly data-autoselect>
+            <input type="text" value="plain">`;
+        const [autoselected, plain] = document.querySelectorAll('input');
+        const release = (field) => field.dispatchEvent(new MouseEvent('mouseup', {bubbles: true, cancelable: true}));
+
+        expect([release(autoselected), release(plain)]).toEqual([false, true]);
+    });
 });
 
 function renderCopyField() {

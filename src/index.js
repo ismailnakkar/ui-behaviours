@@ -31,6 +31,9 @@ const copyTimers = new WeakMap();
 /** The dialog a press landed on outside its box: a selection dragged out of the body must not close it. */
 let pressedBackdrop = null;
 
+/** The element focused as the window lost focus: the window's return gives it focus again, its caret where it was. */
+let focusedOnLeave = null;
+
 export const installUiBehaviours = once(() => {
     installOpeningPress();
     document.addEventListener('submit', confirmSubmit);
@@ -43,6 +46,9 @@ export const installUiBehaviours = once(() => {
     document.addEventListener('change', clearOnPick);
     // Last: the form goes as the other behaviours leave it.
     document.addEventListener('change', submitOnChange);
+    window.addEventListener('blur', noteFocusedOnLeave);
+    document.addEventListener('focusin', autoselectOnFocus);
+    document.addEventListener('mouseup', keepAutoselection);
     document.addEventListener('click', autoselect);
     document.addEventListener('click', copyOnClick);
     document.addEventListener('click', showModal);
@@ -196,10 +202,37 @@ function showIfOf(element) {
     return at > 0 ? {name: condition.slice(0, at), value: condition.slice(at + 1)} : null;
 }
 
-// Tabbing in selects a field's text natively; a click only places a caret.
+function isAutoselect(element) {
+    return isField(element) && element.matches('[data-autoselect]');
+}
+
+function noteFocusedOnLeave() {
+    focusedOnLeave = document.activeElement;
+}
+
+// Script focus (showModal()'s autofocus too) only places a caret. A window coming back to a field leaves its text as it
+// was, so typing goes on where it stopped.
+function autoselectOnFocus(event) {
+    const returning = event.target === focusedOnLeave;
+
+    focusedOnLeave = null;
+
+    if (!returning) {
+        autoselect(event);
+    }
+}
+
+// On click too: a focused field's press fires no focusin.
 function autoselect({target}) {
-    if (isField(target) && target.matches('[data-autoselect]')) {
+    if (isAutoselect(target)) {
         target.select();
+    }
+}
+
+// WebKit collapses a selection the press landed in to a caret on release, after the click, unless mouseup is cancelled.
+function keepAutoselection(event) {
+    if (isAutoselect(event.target)) {
+        event.preventDefault();
     }
 }
 

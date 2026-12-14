@@ -73,7 +73,7 @@ Then mark up the page:
 | [`data-show-if="name=value"`](#data-show-ifnamevalue-and-data-clear-onname) | any element in a form | shows it only while the radio, checkbox or select `name` holds that value |
 | [`data-clear-on="name"`](#data-show-ifnamevalue-and-data-clear-onname) | a field in a form | empties it when another radio `name` is picked |
 | [`data-check-all="name"`](#data-check-allname) | a header checkbox | checks every row named `name` |
-| [`data-autoselect`](#data-autoselect) | an input or a textarea | selects its text on a click |
+| [`data-autoselect`](#data-autoselect) | an input or a textarea | selects its text on focus and on a click |
 | [`data-dismiss`](#data-dismiss) | a button in a banner | fades the banner out and hides it |
 | [`data-dropdown`](#data-dropdown) | a `<details>` | closes it on a click outside it or Escape |
 
@@ -384,11 +384,17 @@ The header sets the rows without firing `change` on them, so a page counting sel
 
 ### `data-autoselect`
 
-On an input or a textarea: a click selects all of its text, as tabbing in already does.
+On an input or a textarea: focus selects all of its text, a script's (`focus()`, or a dialog's `autofocus` field as
+`showModal()` opens it) as well as Tab's, and so does a click, on a field already focused too. Typing then replaces the
+text, so a password field that reopens focused on a marker value takes a new password in its place. A window or tab
+the person comes back to gives the field focus again with its text as they left it, so typing goes on where it stopped.
 
 ```html
 <input value="https://example.com/abcd" readonly data-autoselect>
 ```
+
+A mouseup on the field is cancelled: WebKit would otherwise collapse the selection to a caret as the press is
+released.
 
 ### `data-dismiss`
 
@@ -1177,6 +1183,14 @@ test one opening on load, put its markup in place before installing, in a test f
 Run this package's suite with `npm test`: oxlint, then Vitest.
 
 ## Upgrading
+
+### From 5.0
+
+- [`data-autoselect`](#data-autoselect) selects its field's text on any focus, a script's included, not on a click
+  alone: a dialog that reopens on a refused save with the field focused has its text selected, so typing replaces it.
+  A window or tab coming back to the field leaves its text as it was. Its mouseup is cancelled. Nothing to change in
+  markup.
+- Require `^5.1.0` to rely on it.
 
 ### From 4.0
 
