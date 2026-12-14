@@ -89,10 +89,10 @@ describe('the hold protocol', () => {
 
     it('reads the words a hand-written copy put on the button, and gives the label back', () => {
         const pay = button('<button disabled data-held-by="captcha" data-busy-by="captcha" data-label-by="captcha">'
-            + '<template data-idle-label>Sign <b>in</b></template>Loading…</button>');
+            + '<template data-idle-label>Sign <b>in</b></template>Loading</button>');
 
-        hold(pay, 'sending', {label: 'Sending…'});
-        expect(pay.textContent).toBe('Sending…');
+        hold(pay, 'sending', {label: 'Sending'});
+        expect(pay.textContent).toBe('Sending');
 
         release(pay, 'captcha');
         release(pay, 'sending');
@@ -105,7 +105,7 @@ describe('the hold protocol', () => {
         const pay = button();
         vi.spyOn(window, 'getComputedStyle').mockReturnValue({inlineSize: '96.5px'});
 
-        hold(pay, 'captcha', {label: 'Loading…'});
+        hold(pay, 'captcha', {label: 'Loading'});
         expect(pay.style.getPropertyValue('min-inline-size')).toBe('96.5px');
         expect(protocolSection()).toContain('`min-inline-size`');
 
@@ -138,12 +138,12 @@ describe('the hold protocol', () => {
     it('adopts a button printed with its ring and words, and gives the label back however the wait lets go', () => {
         vi.useFakeTimers();
         const printed = '<button disabled data-wait-for="captcha" data-busy-by="captcha" data-label-by="captcha">'
-            + '<template data-idle-label>Sign <b>up</b></template>Loading…</button>';
+            + '<template data-idle-label>Sign <b>up</b></template>Loading</button>';
         document.body.innerHTML = printed + printed.replaceAll('captcha', 'ads');
         const [claimed, unclaimed] = document.querySelectorAll('button');
 
         expect(claim('captcha')).toEqual([claimed]);
-        expect([claimed.disabled, claimed.textContent]).toEqual([true, 'Loading…']);
+        expect([claimed.disabled, claimed.textContent]).toEqual([true, 'Loading']);
         expect(unclaimed.getAttribute('data-held-by')).toBe('ads');
 
         release(claimed, 'captcha');

@@ -156,7 +156,7 @@ describe('the send hold', () => {
     // 2.0: the pressed button works (it sends), so it shows the ring beside its words; the others are only shut.
     it('holds every submit button and gives the pressed one the ring and the page\'s waiting words', () => {
         vi.useFakeTimers();
-        document.documentElement.dataset.waitingLabel = 'Loading…';
+        document.documentElement.dataset.waitingLabel = 'Loading';
         document.body.innerHTML = '<form><button>Pay by card</button><button>Pay with balance</button></form>';
         const [card, balance] = document.querySelectorAll('button');
 
@@ -164,7 +164,7 @@ describe('the send hold', () => {
         vi.runAllTimers();
 
         expect([shut(card), shut(balance)]).toEqual([true, true]);
-        expect(balance.textContent).toBe('Loading…');
+        expect(balance.textContent).toBe('Loading');
         expect(card.innerHTML).toBe('Pay by card');
         expect([card.hasAttribute('data-busy-by'), balance.dataset.busyBy]).toEqual([false, 'sending']);
     });
@@ -172,7 +172,7 @@ describe('the send hold', () => {
     // A send answered within the second (the next page loads) never flashes a ring or words.
     it('shuts the pressed button at once with its own label, and shows the ring and the words together a second later', () => {
         vi.useFakeTimers();
-        document.documentElement.dataset.waitingLabel = 'Loading…';
+        document.documentElement.dataset.waitingLabel = 'Loading';
         document.body.innerHTML = '<form><button>Pay</button></form>';
         const button = document.querySelector('button');
         submit(button);
@@ -182,7 +182,7 @@ describe('the send hold', () => {
         expect([button.innerHTML, button.hasAttribute('data-busy-by')]).toEqual(['Pay', false]);
 
         vi.advanceTimersByTime(1);
-        expect([button.textContent, button.dataset.busyBy]).toEqual(['Loading…', 'sending']);
+        expect([button.textContent, button.dataset.busyBy]).toEqual(['Loading', 'sending']);
     });
 
     // A tracker's report holds the press first, lets go and sends it again (VHit): the second counts from the visitor's
@@ -205,7 +205,7 @@ describe('the send hold', () => {
 
         it('shows the send\'s ring and words at once when the report outlasted the second', () => {
             vi.useFakeTimers();
-            document.documentElement.dataset.waitingLabel = 'Loading…';
+            document.documentElement.dataset.waitingLabel = 'Loading';
             document.body.innerHTML = '<form><button>Get link</button></form>';
             const button = document.querySelector('button');
             report(button, 1500);
@@ -214,12 +214,12 @@ describe('the send hold', () => {
             vi.advanceTimersByTime(1);
 
             expect(shut(button)).toBe(true);
-            expect([button.textContent, button.dataset.busyBy]).toEqual(['Loading…', 'sending']);
+            expect([button.textContent, button.dataset.busyBy]).toEqual(['Loading', 'sending']);
         });
 
         it('shows them at the end of the press\'s second when the report came back within it', () => {
             vi.useFakeTimers();
-            document.documentElement.dataset.waitingLabel = 'Loading…';
+            document.documentElement.dataset.waitingLabel = 'Loading';
             document.body.innerHTML = '<form><button>Get link</button></form>';
             const button = document.querySelector('button');
             report(button, 300);
@@ -229,13 +229,13 @@ describe('the send hold', () => {
             expect([button.innerHTML, button.hasAttribute('data-busy-by')]).toEqual(['Get link', false]);
 
             vi.advanceTimersByTime(1);
-            expect([button.textContent, button.dataset.busyBy]).toEqual(['Loading…', 'sending']);
+            expect([button.textContent, button.dataset.busyBy]).toEqual(['Loading', 'sending']);
         });
 
         // VHit sends the press on with el.click() once its report is back: a script's click, never the visitor's.
         it('does not count a new second from the report\'s own click that sends the press on', () => {
             vi.useFakeTimers();
-            document.documentElement.dataset.waitingLabel = 'Loading…';
+            document.documentElement.dataset.waitingLabel = 'Loading';
             document.body.innerHTML = '<form><button>Get link</button></form>';
             const button = document.querySelector('button');
             report(button, 300);
@@ -244,12 +244,12 @@ describe('the send hold', () => {
             submit(button);
 
             vi.advanceTimersByTime(700);
-            expect([button.textContent, button.dataset.busyBy]).toEqual(['Loading…', 'sending']);
+            expect([button.textContent, button.dataset.busyBy]).toEqual(['Loading', 'sending']);
         });
 
         it('counts a new second from a new press', () => {
             vi.useFakeTimers();
-            document.documentElement.dataset.waitingLabel = 'Loading…';
+            document.documentElement.dataset.waitingLabel = 'Loading';
             document.body.innerHTML = '<form><button>Get link</button></form>';
             const button = document.querySelector('button');
             report(button, 300);
@@ -269,7 +269,7 @@ describe('the send hold', () => {
     // from, so a send answered soon after it flashes nothing.
     it('counts the second from the confirm\'s OK, not from the press that asked it', () => {
         vi.useFakeTimers();
-        document.documentElement.dataset.waitingLabel = 'Loading…';
+        document.documentElement.dataset.waitingLabel = 'Loading';
         document.body.innerHTML = '<form data-confirm="Delete this ad?"><button>Delete</button></form>';
         const button = document.querySelector('button');
         vi.stubGlobal('confirm', () => {
@@ -287,13 +287,13 @@ describe('the send hold', () => {
         expect([shut(button), button.innerHTML, button.hasAttribute('data-busy-by')]).toEqual([true, 'Delete', false]);
 
         vi.advanceTimersByTime(1);
-        expect([button.textContent, button.dataset.busyBy]).toEqual(['Loading…', 'sending']);
+        expect([button.textContent, button.dataset.busyBy]).toEqual(['Loading', 'sending']);
         vi.unstubAllGlobals();
     });
 
     it('takes the ring and the words away on a back-forward-cache return, within the second or after it', () => {
         vi.useFakeTimers();
-        document.documentElement.dataset.waitingLabel = 'Loading…';
+        document.documentElement.dataset.waitingLabel = 'Loading';
         document.body.innerHTML = '<form><button>Pay</button></form><form><button>Save</button></form>';
         const [pay, save] = document.querySelectorAll('button');
         submit(pay);
@@ -314,7 +314,7 @@ describe('the send hold', () => {
 
     it('brings the label back on a back-forward-cache return', () => {
         vi.useFakeTimers();
-        document.documentElement.dataset.waitingLabel = 'Loading…';
+        document.documentElement.dataset.waitingLabel = 'Loading';
         document.body.innerHTML = '<form><button>Pay <small>$5</small></button></form>';
         const button = document.querySelector('button');
         submit(button);
@@ -353,12 +353,12 @@ describe('the send hold', () => {
 
     it('releases a button outside the form with data-submitting on a back-forward-cache return', () => {
         vi.useFakeTimers();
-        document.body.innerHTML = '<form id="pay"></form><button form="pay" data-waiting-label="Loading…">Pay</button>';
+        document.body.innerHTML = '<form id="pay"></form><button form="pay" data-waiting-label="Loading">Pay</button>';
         const button = document.querySelector('button');
         submit(button);
         vi.runAllTimers();
         expect(shut(button)).toBe(true);
-        expect(button.textContent).toBe('Loading…');
+        expect(button.textContent).toBe('Loading');
 
         showPage({persisted: true});
 
@@ -395,7 +395,7 @@ describe('the send hold', () => {
 
     it('lets a send whose answer keeps the page (a download) go after 5 seconds, marked on the form or the button', () => {
         vi.useFakeTimers();
-        document.documentElement.dataset.waitingLabel = 'Loading…';
+        document.documentElement.dataset.waitingLabel = 'Loading';
 
         for (const markup of ['<form method="post" data-submit-keeps-page><button>Download</button></form>', '<form method="post"><button data-submit-keeps-page>Download</button></form>']) {
             document.body.innerHTML = markup;
@@ -405,7 +405,7 @@ describe('the send hold', () => {
             expect(submit(button)).toBe(false);
             vi.advanceTimersByTime(4_999);
             expect(shut(button)).toBe(true);
-            expect(button.textContent).toBe('Loading…');
+            expect(button.textContent).toBe('Loading');
 
             vi.advanceTimersByTime(1);
             expect(shut(button)).toBe(false);
@@ -478,14 +478,14 @@ describe('the send hold', () => {
     // requestSubmit() with no button (data-submit-on-change, a script): the form's first button shows the words.
     it('gives the form\'s first submit button the ring and the words on a send with no submitter', () => {
         vi.useFakeTimers();
-        document.documentElement.dataset.waitingLabel = 'Loading…';
+        document.documentElement.dataset.waitingLabel = 'Loading';
         document.body.innerHTML = '<form method="post"><button>Save</button><button name="draft">Draft</button></form>';
         const [save, draft] = document.querySelectorAll('button');
 
         submit(null);
         vi.runAllTimers();
 
-        expect(save.textContent).toBe('Loading…');
+        expect(save.textContent).toBe('Loading');
         expect(save.dataset.busyBy).toBe('sending');
         expect(shut(draft)).toBe(true);
         expect(draft.innerHTML).toBe('Draft');
@@ -626,13 +626,13 @@ describe('the send hold', () => {
     // The page is on its way out, and the browser shows its own progress: nothing is said.
     it('says nothing in the status region', () => {
         vi.useFakeTimers();
-        document.documentElement.dataset.waitingLabel = 'Loading…';
+        document.documentElement.dataset.waitingLabel = 'Loading';
         document.body.innerHTML = '<p role="status" data-hold-status></p><form method="post"><button>Pay</button></form>';
 
         submit(document.querySelector('button'));
         vi.runAllTimers();
 
-        expect(document.querySelector('button').textContent).toBe('Loading…');
+        expect(document.querySelector('button').textContent).toBe('Loading');
         expect(document.querySelector('[data-hold-status]').textContent).toBe('');
     });
 });

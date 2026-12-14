@@ -152,7 +152,7 @@ describe('the time left in words', () => {
     const NBSP = '\u00A0';
 
     it.each([
-        ['en', 'Send again in 2 minutes, 5 seconds', 'Send again in 2 minutes, 4 seconds'],
+        ['en', 'Send again in 2 minutes and 5 seconds', 'Send again in 2 minutes and 4 seconds'],
         ['fr', `Send again in 2 minutes et 5${NBSP}secondes`, `Send again in 2 minutes et 4${NBSP}secondes`],
         // Each extension changes the region's default digits: a tag cut at -u- would print the other ones.
         ['ar-EG-u-nu-latn', 'Send again in دقيقتان و5 ثوان', 'Send again in دقيقتان و4 ثوان'],
@@ -167,10 +167,21 @@ describe('the time left in words', () => {
         expect(button.textContent).toBe(next);
     });
 
-    it('leaves zero units out', async () => {
-        const button = await install(resend(3605));
+    // laravel-length-of-time's wait() table, so a tick reads like the first paint.
+    it.each([
+        [59, '59 seconds'],
+        [61, '1 minute and 1 second'],
+        [3599, '59 minutes and 59 seconds'],
+        [3600, '1 hour'],
+        [3661, '1 hour and 2 minutes'],
+        [7230, '2 hours and 1 minute'],
+        [86_399, '1 day'],
+        [86_460, '1 day and 1 hour'],
+        [400 * 86_400, '400 days'],
+    ])('says %i seconds as a wait: %j', async (seconds, time) => {
+        const button = await install(resend(seconds));
 
-        expect(button.textContent).toBe('Send again in 1 hour, 5 seconds');
+        expect(button.textContent).toBe(`Send again in ${time}`);
     });
 
     it('speaks the page\'s language without data-countdown-locale', async () => {
@@ -185,17 +196,6 @@ describe('the time left in words', () => {
         const button = await install(resend(1, 'data-countdown-locale="not a tag"'));
 
         expect(button.textContent).toBe('Send again in 1 segundo');
-    });
-
-    it.each([
-        [3725, '1:02:05'],
-        [125, '2:05'],
-        [45, '0:45'],
-    ])('writes %i seconds as %j where the browser has no Intl.DurationFormat', async (seconds, time) => {
-        vi.stubGlobal('Intl', Object.create(Intl, {DurationFormat: {value: undefined}}));
-        const button = await install(resend(seconds));
-
-        expect(button.textContent).toBe(`Send again in ${time}`);
     });
 });
 

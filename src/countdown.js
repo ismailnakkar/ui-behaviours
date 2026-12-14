@@ -15,12 +15,21 @@ const TIME = ':time';
 /** Fired on the button, bubbling, once its countdown reaches zero. */
 const COUNTDOWN_END = 'ui-behaviours:countdown-end';
 
-/** Units written out in full: an abbreviation (Arabic's is one letter) reads as a code, not a time. */
+/**
+ * Written out in full: an abbreviated unit (Arabic's is one letter) reads as a code, not a time, and a shorter list
+ * joins with "&".
+ */
 const TIME_STYLE = 'long';
 
 const SECOND_MS = 1000;
-const SECONDS_PER_MINUTE = 60;
-const SECONDS_PER_HOUR = 3600;
+
+/** The units the time left is said in, largest first, each in seconds: days at most, as laravel-length-of-time's. */
+const UNITS = [
+    ['day', 86_400],
+    ['hour', 3600],
+    ['minute', 60],
+    ['second', 1],
+];
 
 /** By button, the countdown running on it: a new start replaces it, and the old one's late tick writes nothing. */
 const runs = new WeakMap();
@@ -91,15 +100,17 @@ function wordsOf(button) {
     return (left) => words.replaceAll(TIME, time(left));
 }
 
+// Each unit in the language's words, the two joined by its "and" ("1 minute and 5 seconds", "1 minute et 5 secondes"),
+// where Intl.DurationFormat puts a comma between English units.
 function timeFormatOf(button) {
-    if (typeof Intl.DurationFormat !== 'function') {
-        return digitalTime;
-    }
+    const locale = localeOf(button);
+    const list = new Intl.ListFormat(locale, {type: 'conjunction', style: TIME_STYLE});
+    const units = new Map(UNITS.map(([unit]) => [
+        unit,
+        new Intl.NumberFormat(locale, {style: 'unit', unit, unitDisplay: TIME_STYLE}),
+    ]));
 
-    // Zero units are left out: "1 hour, 5 seconds".
-    const format = new Intl.DurationFormat(localeOf(button), {style: TIME_STYLE});
-
-    return (left) => format.format(durationOf(left));
+    return (left) => list.format(unitsOf(left).map(([unit, count]) => units.get(unit).format(count)));
 }
 
 // The first valid BCP 47 tag of the button's data-countdown-locale and its page's language; none: the browser's.
@@ -121,22 +132,21 @@ function isLocale(tag) {
     }
 }
 
-function durationOf(left) {
-    return {
-        hours: Math.floor(left / SECONDS_PER_HOUR),
-        minutes: Math.floor((left % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE),
-        seconds: left % SECONDS_PER_MINUTE,
-    };
-}
+// As laravel-length-of-time says a wait, so each second reads like the server's first paint: the largest unit and the
+// one right after it, rounded up at that one, a unit at zero left out (7,230 seconds: "2 hours and 1 minute"; 3,600:
+// "1 hour").
+function unitsOf(left) {
+    const largest = UNITS.findIndex(([, size]) => left >= size);
+    const step = UNITS[largest + 1]?.[1] ?? 1;
+    const counts = [];
+    let rest = Math.ceil(left / step) * step;
 
-// Where the browser has no Intl.DurationFormat: h:mm:ss, or m:ss under the hour.
-function digitalTime(left) {
-    const {hours, minutes, seconds} = durationOf(left);
-    const minutesAndSeconds = `${hours > 0 ? twoDigits(minutes) : minutes}:${twoDigits(seconds)}`;
+    for (const [unit, size] of UNITS) {
+        if (rest >= size) {
+            counts.push([unit, Math.floor(rest / size)]);
+            rest %= size;
+        }
+    }
 
-    return hours > 0 ? `${hours}:${minutesAndSeconds}` : minutesAndSeconds;
-}
-
-function twoDigits(number) {
-    return String(number).padStart(2, '0');
+    return counts;
 }

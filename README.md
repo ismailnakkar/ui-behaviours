@@ -45,7 +45,7 @@ pressed button shows while its form sends (from a second after the press); print
 sight by the [status region](#status-region)'s `status.css` or the app's own rule:
 
 ```blade
-<html lang="{{ app()->getLocale() }}" data-waiting-label="{{ __('Loading…') }}">
+<html lang="{{ app()->getLocale() }}" data-waiting-label="{{ __('Loading') }}">
 …
 <p role="status" data-hold-status></p>
 ```
@@ -155,7 +155,7 @@ The ring is a `<button>`'s `::before`, which an `<input>` has none of: give a fo
 never show without the ring.
 
 ```blade
-<form method="POST" action="/upload" enctype="multipart/form-data" data-waiting-label="{{ __('Uploading…') }}">
+<form method="POST" action="/upload" enctype="multipart/form-data" data-waiting-label="{{ __('Uploading') }}">
 ```
 
 This is a convenience, not a guarantee: a reload, a second tab or a script that posts the form again sends again. The
@@ -441,13 +441,14 @@ try {
 captcha loading) or a send after its press (a page script's request, a tracker's report). A wait on the visitor (a
 captcha asking for its tick) or on a service that is down stays plain: shut, with its own label and no ring. Give words
 only with the ring, so they never read as a stall; a cooldown's [countdown](#counting-down-a-wait) is the one plain wait
-with words, as its time going down never reads as one. `waitingLabel: true` shows the page's waiting words in place of
-the button's label (an `<input>`'s value): the closest `data-waiting-label`, as the [send hold](#sending-a-form) finds
-it; none, or an empty one, keeps the button's label beside the ring. `label`, a non-empty string from the app's markup,
-shows those words instead, and wins when both are given. A later labelled hold replaces the words, and they stay until
-the last labelled reason lets go, when the button's own label comes back. An image button gets no words. Holding again
-for the same reason moves it between busy and plain, and without `label` or `waitingLabel` takes its words away. The
-button is shut before the words are written, so a swap that fails leaves it shut.
+with words, as its time going down never reads as one. Waiting words carry no ellipsis (`Loading`, not `Loading…`): the
+ring shows the wait. `waitingLabel: true` shows the page's waiting words in place of the button's label (an `<input>`'s
+value): the closest `data-waiting-label`, as the [send hold](#sending-a-form) finds it; none, or an empty one, keeps the
+button's label beside the ring. `label`, a non-empty string from the app's markup, shows those words instead, and wins
+when both are given. A later labelled hold replaces the words, and they stay until the last labelled reason lets go,
+when the button's own label comes back. An image button gets no words. Holding again for the same reason moves it
+between busy and plain, and without `label` or `waitingLabel` takes its words away. The button is shut before the words
+are written, so a swap that fails leaves it shut.
 
 `afterPress: true` marks a wait the visitor's press started (a request, an upload, a report), as the send hold's is:
 the button is shut at once with its own label, and the ring and the words come together one second after the press,
@@ -546,7 +547,7 @@ it. Every name in `data-busy-by` or `data-label-by` is in `data-wait-for` too, s
 
 ```blade
 <button type="submit" disabled autocomplete="off" data-wait-for="captcha" data-busy-by="captcha"
-        data-label-by="captcha"><template data-idle-label>{{ __('Sign up') }}</template>{{ __('Loading…') }}</button>
+        data-label-by="captcha"><template data-idle-label>{{ __('Sign up') }}</template>{{ __('Loading') }}</button>
 ```
 
 `declared(name, within)` returns the buttons whose markup declares a wait for `name`, held or not, within `within`
@@ -559,7 +560,7 @@ After the press, the [send hold](#sending-a-form) holds the button again, by its
 
 A button shut for a wait the server knows the length of (a resend's cooldown, a password lockout) declares the
 `cooldown` wait and carries the seconds left and the words that show them, `:time` standing for the time left written
-out (`2 minutes, 5 seconds`):
+out (`2 minutes and 5 seconds`):
 
 ```blade
 <button type="submit" disabled autocomplete="off" data-wait-for="cooldown" data-countdown-seconds="{{ $secondsLeft }}"
@@ -573,16 +574,18 @@ not a number, open it at once. The time left follows the clock, not a count of t
 never leave it behind. The words are not said in the status region each second: a screen reader hears them on the
 button.
 
-`:time` is the browser's `Intl.DurationFormat` in its `long` style: hours, minutes and seconds in full words, a unit at
-zero left out (`1 hour, 5 seconds`), as the language writes them (`2 minutes et 5 secondes`, `دقيقتان و5 ثوان`). Its
-language is the button's `data-countdown-locale`, else its closest `lang` (the page's `<html lang>`), else the
-browser's; any BCP 47 tag, so a page that writes Arabic with Latin digits passes `ar-u-nu-latn`, and a tag that is not
-one falls to the next. A browser without `Intl.DurationFormat` shows the time as digits, `1:02:05`, or `2:05` under the
-hour.
+`:time` is said as [laravel-length-of-time](https://github.com/ismailnakkar/laravel-length-of-time) says a wait, so
+each second reads like the server's first paint: the largest unit and the one right after it, rounded up at that one,
+days at most, a unit at zero left out (`2 minutes and 5 seconds`; 3,661 seconds are `1 hour and 2 minutes`, 3,600 are
+`1 hour`). Each unit is in full words (`Intl.NumberFormat`), the two joined by the language's "and"
+(`Intl.ListFormat`): `2 minutes et 5 secondes`, `دقيقتان و5 ثوان`. Its language is the button's
+`data-countdown-locale`, else its closest `lang` (the page's `<html lang>`), else the browser's; any BCP 47 tag, so a
+page that writes Arabic with Latin digits passes `ar-u-nu-latn`, and a tag that is not one falls to the next.
 
 So the words show from the first paint, print the button in its waiting look as well, the
 [hold protocol](#the-hold-protocol)'s way, with the time the server writes for that first second (in a Laravel app,
-laravel-ui-behaviours' `<x-ui-behaviours::cooldown-button>` prints this button whole, `:time` included, from `^3.0.0`):
+laravel-ui-behaviours' `<x-ui-behaviours::cooldown-button>` prints this button whole, `:time` included, by the same
+rule from `^4.0.0`):
 
 ```blade
 <button type="submit" disabled autocomplete="off" data-wait-for="cooldown" data-countdown-seconds="{{ $secondsLeft }}"
@@ -639,7 +642,7 @@ that prints a held button and a script that cannot import the package follow the
 
   ```html
   <button aria-disabled="true" data-held-by="captcha" data-busy-by="captcha"
-          data-label-by="captcha"><template data-idle-label>Sign in</template>Loading…</button>
+          data-label-by="captcha"><template data-idle-label>Sign in</template>Loading</button>
   ```
 - The words come from the closest `data-waiting-label`: the button's, its form's (for a `form="…"` button outside it
   too), then `<html>`'s; an empty one means none.
@@ -796,8 +799,9 @@ The spinner stylesheet draws a ring that turns beside the label of any button a 
 a check (an ad-block check, a captcha loading) or a send (the pressed button while its form sends); a wait on the
 visitor stays plain. It shows as soon as the mark is on, beside the wait's words: a wait after a press holds the mark
 and the words back together for its first second ([`afterPress`](#holding-a-button)), so a quick answer shows neither.
-A busy [hold](#holding-a-button) (`busy: true`) writes the mark; a page may print it on a button that waits from its
-first paint ([Waiting for a script](#waiting-for-a-script)). Import it once, from the page's script or the app's CSS:
+Waiting words carry no ellipsis (`Loading`, not `Loading…`): the ring shows the wait. A busy
+[hold](#holding-a-button) (`busy: true`) writes the mark; a page may print it on a button that waits from its first
+paint ([Waiting for a script](#waiting-for-a-script)). Import it once, from the page's script or the app's CSS:
 
 ```js
 import '@ismailnakkar/ui-behaviours/spinner.css';
@@ -809,7 +813,7 @@ import '@ismailnakkar/ui-behaviours/spinner.css';
 
 ```html
 <button type="submit" disabled autocomplete="off" data-wait-for="ladder" data-busy-by="ladder"
-        data-label-by="ladder"><template data-idle-label>Get link</template>Loading…</button>
+        data-label-by="ladder"><template data-idle-label>Get link</template>Loading</button>
 ```
 
 The ring is the button's `::before`: `1.1em` wide, `--spinner-gap` (default `0.5em`) before the label, one turn every
@@ -1163,10 +1167,8 @@ to `:disabled`, as a browser would; the package does not rely on either.
 
 A [countdown](#counting-down-a-wait) starts as the page boots and ticks on the timers: with fake timers (which fake
 `performance.now()` too), put its markup in place, install, then `vi.advanceTimersByTime(1000)` a tick, and its
-seconds for the button to open. `startCountdown()` ticks the same way. `:time` is written by the test runner's
-`Intl.DurationFormat` (Node 23 or later): French keeps a number with its unit by a no-break space (`5\u00A0secondes`).
-To test the digits a browser without it shows, stub it away before the countdown starts
-(`vi.stubGlobal('Intl', Object.create(Intl, {DurationFormat: {value: undefined}}))`).
+seconds for the button to open. `startCountdown()` ticks the same way. `:time` is written by the test runner's `Intl`:
+French keeps a number with its unit by a no-break space (`5\u00A0secondes`).
 
 A stepper needs nothing more: happy-dom and jsdom check `required` fields and send a form with `requestSubmit()`. To
 test one opening on load, put its markup in place before installing, in a test file of its own or after
@@ -1175,6 +1177,21 @@ test one opening on load, put its markup in place before installing, in a test f
 Run this package's suite with `npm test`: oxlint, then Vitest.
 
 ## Upgrading
+
+### From 4.0
+
+- A [countdown](#counting-down-a-wait)'s `:time` is said as laravel-length-of-time says a wait, as the first paint
+  laravel-ui-behaviours `^4.0.0` prints is: its two largest units joined by the language's "and"
+  (`1 minute and 58 seconds`, where 4.0 wrote `1 minute, 58 seconds`), rounded up at the second unit (3,661 seconds
+  are `1 hour and 2 minutes`, where 4.0 wrote `1 hour, 1 minute, 1 second`), in days at most, and in words in every
+  browser (4.0 wrote digits, `1:01:01`, without `Intl.DurationFormat`). Nothing to change in markup; update a test that
+  pins the old words.
+- Waiting words carry no ellipsis (`Loading`, not `Loading…`), as [Holding a button](#holding-a-button) now says: the
+  ring shows the wait. Drop the `…` from the app's `data-waiting-label` words and from the words printed for the first
+  paint. The package writes no words, so nothing else changes.
+- An app on `@ismailnakkar/visit-ladder` or laravel-captcha's widget needs visit-ladder `^0.12.0` and laravel-captcha
+  `^0.12.3` first: their earlier releases peer on `^4.0.0` at most, and npm refuses the install.
+- Require `^5.0.0`.
 
 ### From 3.1
 
@@ -1317,7 +1334,7 @@ Run this package's suite with `npm test`: oxlint, then Vitest.
   disables quietly.
 - The send hold rings no more: every submit button is held quietly, and the pressed one (the first, for a send with no
   button) shows the closest `data-waiting-label`'s words in place of its label until the send lets go. Print
-  `data-waiting-label="{{ __('Loading…') }}"` on `<html>` in every layout, and on a form or button whose send says
+  `data-waiting-label="{{ __('Loading') }}"` on `<html>` in every layout, and on a form or button whose send says
   something particular; without one, the button keeps its label. Drop the app's own waiting look on a sending button
   (a label swapped on `[data-held-by~="sending"]`, which the words now replace; a cursor or gap kept for its ring), and
   `spinner.css` where no button rings any more.
