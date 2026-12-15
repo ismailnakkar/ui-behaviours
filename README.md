@@ -3,9 +3,10 @@
 Page behaviours from plain HTML attributes: copy to the clipboard and say the result to screen readers, confirm a
 submit, send a form once, hold a button until the scripts it waits for are done, count a resend's wait down on its
 button, send a form on a change, open, close and light-dismiss a native `<dialog>`, walk a form's steps one at a time,
-show what a radio, a checkbox or a select chose, check every row from a header box, select a field's text on a click,
-dismiss a banner, and close a `<details>` menu on an outside click or Escape. They listen on the document, so markup
-added later works too. A `post()` helper sends a page script's request the way Laravel expects one.
+focus the first refused field on load, show what a radio, a checkbox or a select chose, check every row from a header
+box, select a field's text on a click, dismiss a banner, and close a `<details>` menu on an outside click or Escape.
+They listen on the document, so markup added later works too. A `post()` helper sends a page script's request the way
+Laravel expects one.
 
 A date range picker over [Cally](https://wicky.nillia.ms/cally/) has its own entry, so pages without one never load the
 calendar, and an optional stylesheet themed by custom properties. A second optional stylesheet draws
@@ -26,9 +27,9 @@ or a later 0.10 release, an optional peer dependency (`npm i cally`). Type decla
 ## Usage
 
 Call `installUiBehaviours()` once from the layout's script, on every page, after the page is parsed (a module or a
-deferred script): it also opens the page's `data-open-on-load` dialogs, shows each stepper at the step it opens at and
-measures each scrolling table's sticky head and foot for the [scrollbar insets](#scrollbars). A second call does
-nothing.
+deferred script): it also opens the page's `data-open-on-load` dialogs, shows each stepper at the step it opens at,
+focuses the first [refused field](#data-focus-invalid) and measures each scrolling table's sticky head and foot for the
+[scrollbar insets](#scrollbars). A second call does nothing.
 
 ```js
 import {installUiBehaviours} from '@ismailnakkar/ui-behaviours';
@@ -70,6 +71,7 @@ Then mark up the page:
 | [`closedby="any"`](#closedbyany) | a dialog | closes it on a backdrop click |
 | [`data-open-on-load`](#data-open-on-load) | a dialog | opens it on install |
 | [`data-steps`](#data-steps) | a dialog or any box | shows its `data-step` sections one at a time |
+| [`data-focus-invalid`](#data-focus-invalid) | `<body>` or a form | focuses its first `aria-invalid="true"` field on install |
 | [`data-show-if="name=value"`](#data-show-ifnamevalue-and-data-clear-onname) | any element in a form | shows it only while the radio, checkbox or select `name` holds that value |
 | [`data-clear-on="name"`](#data-show-ifnamevalue-and-data-clear-onname) | a field in a form | empties it when another radio `name` is picked |
 | [`data-check-all="name"`](#data-check-allname) | a header checkbox | checks every row named `name` |
@@ -327,6 +329,24 @@ On install, a stepper opens (`showModal()` on a dialog) at:
 Draw the first state on the server too (the first step showing, its mark current, Back and Submit hidden): it is what
 shows before the script runs. The `data-step-progress` text is written on install. A stepper added later works, but
 opens at nothing.
+
+### `data-focus-invalid`
+
+On `<body>`, or on one form: on install, the first field under it marked `aria-invalid="true"`, in the page's order,
+takes the focus and scrolls to the middle of the screen, so its label above and its error line below show (focus alone
+scrolls only as far as the caret). The page a refused submit came back as needs no server-side pick of the field to
+`autofocus`.
+
+```blade
+<body data-focus-invalid>
+…
+<input name="url" aria-invalid="true" aria-describedby="url-error">
+<p id="url-error">The URL is not valid.</p>
+```
+
+A field inside a `<dialog>` is skipped: its dialog's `autofocus` owns the focus there. Nothing moves while a modal
+dialog is open, such as a [`data-open-on-load`](#data-open-on-load) one or a [stepper](#data-steps) opened at a refused
+step. A field added later is left alone.
 
 ### `data-show-if="name=value"` and `data-clear-on="name"`
 
@@ -722,6 +742,8 @@ The package sets attributes and the browser's own states; the app styles them:
 - A change that submits moves the page under the user, and on some desktop browsers an arrow key on a closed select
   changes it at once: keep `data-submit-on-change` to a sort or a filter that is cheap to redo, and give the form a
   submit button for a page without script.
+- A [`data-focus-invalid`](#data-focus-invalid) page starts focus on its first refused field: point the field's
+  `aria-describedby` at its error line, so the error is read with it.
 - A stepper moves focus to the new step's heading, so a screen reader starts where the step does. Hide the progress
   marks (`aria-hidden="true"`) and give the `data-step-progress` element `aria-live="polite"`.
 - Point a field's `aria-describedby` at its `data-show-if` hints' box, in an `aria-live="polite"` region, so a warning
@@ -1089,7 +1111,7 @@ stylesheet does.
 
 | Import | Does |
 |---|---|
-| `installUiBehaviours()` | listens on the document for every behaviour above, opens the `data-open-on-load` dialogs, starts each [countdown](#counting-down-a-wait), shows each stepper at the step it opens at and keeps each scrolling table's [scrollbar insets](#scrollbars); later calls do nothing |
+| `installUiBehaviours()` | listens on the document for every behaviour above, opens the `data-open-on-load` dialogs, starts each [countdown](#counting-down-a-wait), shows each stepper at the step it opens at, focuses the first [refused field](#data-focus-invalid) and keeps each scrolling table's [scrollbar insets](#scrollbars); later calls do nothing |
 | `installSendHold()`, from `@ismailnakkar/ui-behaviours/send` | the [send hold](#sending-a-form) alone, with the page's hold boot (the guard, the [declared waits](#waiting-for-a-script)), for a page that runs no `installUiBehaviours()`; the entry installs nothing until called, and later calls do nothing |
 | `hold(button, reason, {busy, label, waitingLabel, afterPress})`, `release(button, reason)`, `onceOpen(button, then)`, `claim(name)`, `declared(name, within)`, `say(words)`, from `@ismailnakkar/ui-behaviours/hold` | [hold a button](#holding-a-button) while something it waits for is pending and act once it really opens, [claim or find](#waiting-for-a-script) the buttons declared to wait for a script, and say a waiter's words in the status region; the entry installs nothing |
 | `startCountdown(button, seconds)` | [counts](#counting-down-a-wait) `seconds` down on a button in its `data-countdown-words`, held for `cooldown` and claimed, and opens it at zero with a `ui-behaviours:countdown-end` event; returns nothing |
@@ -1180,9 +1202,19 @@ A stepper needs nothing more: happy-dom and jsdom check `required` fields and se
 test one opening on load, put its markup in place before installing, in a test file of its own or after
 `vi.resetModules()` with a fresh `import()`.
 
+A [refused field](#data-focus-invalid) is focused on install, the same way: markup first. happy-dom matches no
+`:modal`, so there an open modal does not keep the field from the focus.
+
 Run this package's suite with `npm test`: oxlint, then Vitest.
 
 ## Upgrading
+
+### From 5.1
+
+- [`data-focus-invalid`](#data-focus-invalid), new and opt-in: on `<body>` or a form, the first `aria-invalid="true"`
+  field outside a dialog takes the focus on install, centred. It replaces an app's own pick of the refused field to
+  `autofocus`: drop that `autofocus` where the attribute is set. Nothing changes without it.
+- Require `^5.2.0` to rely on it.
 
 ### From 5.0
 

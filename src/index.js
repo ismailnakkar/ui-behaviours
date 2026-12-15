@@ -23,6 +23,11 @@ const DISMISS_FADE_MS = 150;
 
 const OPEN_DROPDOWNS = 'details[data-dropdown][open]';
 
+/** A refused field where the page opted in, on <body> or one form. */
+const OPTED_IN_INVALID_FIELDS = '[data-focus-invalid] [aria-invalid="true"]';
+
+const OPEN_MODAL = 'dialog:modal';
+
 /** Laravel's layout tag for the session's CSRF token: <meta name="csrf-token" content="{{ csrf_token() }}">. */
 const CSRF_TOKEN = 'meta[name="csrf-token"]';
 
@@ -62,6 +67,8 @@ export const installUiBehaviours = once(() => {
     // First: a stepper dialog opened on load shows its step before showModal() moves focus in.
     installSteps();
     openOnLoad();
+    // After the dialogs open: a modal keeps the focus its own autofocus gave.
+    focusInvalidOnLoad();
     installScrollbarInsets();
 });
 
@@ -347,6 +354,21 @@ function openOnLoad() {
         if (!dialog.open) {
             dialog.showModal();
         }
+    }
+}
+
+// A refused field inside a dialog is its autofocus's to focus. preventScroll, then centred: the browser scrolls only as
+// far as the caret, so a field at the bottom of the screen would keep its error line below the fold.
+function focusInvalidOnLoad() {
+    if (document.querySelector(OPEN_MODAL)) {
+        return;
+    }
+
+    const field = [...document.querySelectorAll(OPTED_IN_INVALID_FIELDS)].find((invalid) => !invalid.closest('dialog'));
+
+    if (field) {
+        field.focus({preventScroll: true});
+        field.scrollIntoView({block: 'center'});
     }
 }
 

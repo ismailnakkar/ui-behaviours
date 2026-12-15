@@ -2,8 +2,9 @@
  * Listens on the document for every behaviour, installs the send hold (which boots the page's holds: the guard and the
  * declared waits), counts down each `cooldown` button's data-countdown-seconds in its data-countdown-words (`:time` for
  * the time left in words) and opens it at zero, opens the data-open-on-load dialogs, shows each data-steps stepper at
- * the step it opens at and keeps each scrolling table's scrollbar insets, measured from its sticky head and foot. Later
- * calls do nothing.
+ * the step it opens at, focuses and centres the first `aria-invalid="true"` field under a data-focus-invalid outside
+ * any dialog while no modal is open, and keeps each scrolling table's scrollbar insets, measured from its sticky head
+ * and foot. Later calls do nothing.
  */
 export function installUiBehaviours(): void;
 
