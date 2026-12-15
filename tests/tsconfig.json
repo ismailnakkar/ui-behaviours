@@ -1,0 +1,8 @@
+{
+    "extends": "@ismailnakkar/dev-config/tsconfig.json",
+    "compilerOptions": {
+        // The tests read the package's files (its stylesheets, package.json, the README) with node:fs.
+        "types": ["node"]
+    },
+    "include": ["*.ts", "../vitest.config.ts", "../oxlint.config.ts"]
+}

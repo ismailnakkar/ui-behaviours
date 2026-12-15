@@ -3,8 +3,9 @@
 Page behaviours from plain HTML attributes: copy to the clipboard and say the result to screen readers, confirm a
 submit, send a form once, hold a button until the scripts it waits for are done, count a resend's wait down on its
 button, send a form on a change, open, close and light-dismiss a native `<dialog>`, walk a form's steps one at a time,
-focus the first refused field on load, show what a radio, a checkbox or a select chose, check every row from a header
-box, select a field's text on a click, dismiss a banner, and close a `<details>` menu on an outside click or Escape.
+focus the first refused field on load (else the page's error message), show what a radio, a checkbox or a select
+chose, check every row from a header box, select a field's text on a click, dismiss a banner, and close a `<details>`
+menu on an outside click or Escape.
 They listen on the document, so markup added later works too. A `post()` helper sends a page script's request the way
 Laravel expects one.
 
@@ -72,6 +73,7 @@ Then mark up the page:
 | [`data-open-on-load`](#data-open-on-load) | a dialog | opens it on install |
 | [`data-steps`](#data-steps) | a dialog or any box | shows its `data-step` sections one at a time |
 | [`data-focus-invalid`](#data-focus-invalid) | `<body>` or a form | focuses its first `aria-invalid="true"` field on install |
+| [`data-focus-invalid-fallback`](#data-focus-invalid) | an error message under `data-focus-invalid` | takes the focus on install when no refused field does |
 | [`data-show-if="name=value"`](#data-show-ifnamevalue-and-data-clear-onname) | any element in a form | shows it only while the radio, checkbox or select `name` holds that value |
 | [`data-clear-on="name"`](#data-show-ifnamevalue-and-data-clear-onname) | a field in a form | empties it when another radio `name` is picked |
 | [`data-check-all="name"`](#data-check-allname) | a header checkbox | checks every row named `name` |
@@ -360,6 +362,17 @@ button stands for, is skipped for the next one seen, as is one that takes no foc
 with no enabled radio), and none left moves nothing. Nothing moves while a modal dialog is open, such as a
 [`data-open-on-load`](#data-open-on-load) one or a [stepper](#data-steps) opened at a refused step. A field added later
 is left alone.
+
+When no refused field takes the focus (none is refused, or each is skipped), the first error message under it marked
+`data-focus-invalid-fallback` takes it instead: a refusal that names no field on the page, such as an expired form or
+a summary whose fields are gone. A refused field always wins over the message, so a page may print both. Print the
+message with `tabindex="-1"`, which lets script focus it while Tab skips it; one without a `tabindex` is given it. A
+message inside a dialog or hidden is skipped as a field is, and the focus scrolls it into view only when it is out of
+view. Without the attribute, nothing moves.
+
+```blade
+<div role="alert" tabindex="-1" data-focus-invalid-fallback>{{ __('The form expired. Send it again.') }}</div>
+```
 
 ### `data-show-if="name=value"` and `data-clear-on="name"`
 
@@ -757,7 +770,8 @@ The package sets attributes and the browser's own states; the app styles them:
   submit button for a page without script.
 - A [`data-focus-invalid`](#data-focus-invalid) page starts focus on its first refused field: point the field's
   `aria-describedby` at its error line, so the error is read with it. A refused radio group's own `aria-describedby`
-  is read as its radio takes the focus.
+  is read as its radio takes the focus. With no refused field, a `data-focus-invalid-fallback` message takes the
+  focus and is read itself: give it the whole sentence, not a heading alone.
 - A stepper moves focus to the new step's heading, so a screen reader starts where the step does. Hide the progress
   marks (`aria-hidden="true"`) and give the `data-step-progress` element `aria-live="polite"`.
 - Point a field's `aria-describedby` at its `data-show-if` hints' box, in an `aria-live="polite"` region, so a warning
@@ -1125,7 +1139,7 @@ stylesheet does.
 
 | Import | Does |
 |---|---|
-| `installUiBehaviours()` | listens on the document for every behaviour above, opens the `data-open-on-load` dialogs, starts each [countdown](#counting-down-a-wait), shows each stepper at the step it opens at, focuses the first [refused field](#data-focus-invalid) and keeps each scrolling table's [scrollbar insets](#scrollbars); later calls do nothing |
+| `installUiBehaviours()` | listens on the document for every behaviour above, opens the `data-open-on-load` dialogs, starts each [countdown](#counting-down-a-wait), shows each stepper at the step it opens at, focuses the first [refused field](#data-focus-invalid), else the page's `data-focus-invalid-fallback` message, and keeps each scrolling table's [scrollbar insets](#scrollbars); later calls do nothing |
 | `installSendHold()`, from `@ismailnakkar/ui-behaviours/send` | the [send hold](#sending-a-form) alone, with the page's hold boot (the guard, the [declared waits](#waiting-for-a-script)), for a page that runs no `installUiBehaviours()`; the entry installs nothing until called, and later calls do nothing |
 | `hold(button, reason, {busy, label, waitingLabel, afterPress})`, `release(button, reason)`, `onceOpen(button, then)`, `claim(name)`, `declared(name, within)`, `say(words)`, from `@ismailnakkar/ui-behaviours/hold` | [hold a button](#holding-a-button) while something it waits for is pending and act once it really opens, [claim or find](#waiting-for-a-script) the buttons declared to wait for a script, and say a waiter's words in the status region; the entry installs nothing |
 | `startCountdown(button, seconds)` | [counts](#counting-down-a-wait) `seconds` down on a button in its `data-countdown-words`, held for `cooldown` and claimed, and opens it at zero with a `ui-behaviours:countdown-end` event; returns nothing |
@@ -1219,20 +1233,29 @@ test one opening on load, put its markup in place before installing, in a test f
 A [refused field](#data-focus-invalid) is focused on install, the same way: markup first. happy-dom matches no
 `:modal`, so there an open modal does not keep the field from the focus. Its `checkVisibility()` reads `display`,
 `visibility` and `opacity` but not a browser's `[hidden]` rule, so hide a field in a test with `style="display: none"`.
+A `data-focus-invalid-fallback` message is focused the same way when no refused field is: check
+`document.activeElement`.
 
-Run this package's suite with `npm test`: oxlint, then Vitest.
+Run this package's suite with `npm test`: oxlint, the type check, then Vitest. The package is written in TypeScript and
+`npm run build` compiles it, with its declarations, into `dist/`, the only folder it publishes.
 
 ## Upgrading
 
 ### From 5.2
 
+- [`data-focus-invalid-fallback`](#data-focus-invalid), new and opt-in: on an error message under
+  `data-focus-invalid`, it takes the focus on install when no refused field does (none is refused, or none takes the
+  focus), given `tabindex="-1"` if it has none. A refused field still always wins. Nothing to change unless you want
+  the fallback: mark the page's field-less error message.
+- The package is written in TypeScript and published compiled, in `dist/`, with generated declarations: the entries
+  (`.`, `./hold`, `./send`, `./range-picker` and the five stylesheets) and their types are unchanged. Nothing to change.
 - A fix: [`data-focus-invalid`](#data-focus-invalid) skips a hidden refused field (one a code or rich-text editor
   replaced, a hidden file input) for the next one seen, where 5.2.0 stopped at it and focused nothing a person could
   see. Nothing to change in markup.
 - A fix: a refused radio group (a `<fieldset>` or `role="radiogroup"`) gives the focus to its checked radio, else its
   first enabled one, where 5.2.0 focused the group, which takes no focus; a refused field that takes no focus (a
   disabled one, a group with no enabled radio) is skipped for the next. Nothing to change in markup.
-- Require `^5.2.1` to rely on it.
+- Require `^5.3.0` to rely on the fallback, `^5.2.1` for the fixes.
 
 ### From 5.1
 
