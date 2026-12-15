@@ -26,7 +26,24 @@ const OPEN_DROPDOWNS = 'details[data-dropdown][open]';
 /** A refused field where the page opted in, on <body> or one form. */
 const OPTED_IN_INVALID_FIELDS = '[data-focus-invalid] [aria-invalid="true"]';
 
+/** A set of radios refused as one: its checked radio, else its first enabled one, takes the focus for it. */
+const RADIO_GROUP = '[role="radiogroup"], fieldset';
+
+const ENABLED_RADIOS = 'input[type="radio"]:not(:disabled)';
+
+/** A refused field scrolls to the middle of the screen: its label above and its error line below show. */
+const SCROLLED_TO_MIDDLE = {block: 'center'};
+
 const OPEN_MODAL = 'dialog:modal';
+
+/**
+ * checkVisibility()'s checks for a field a person can see and focus: visibility: hidden takes no focus, opacity: 0
+ * shows nothing.
+ */
+const SEEN = {visibilityProperty: true, opacityProperty: true};
+
+/** The computed visibility values that hide an element. */
+const HIDING_VISIBILITIES = new Set(['hidden', 'collapse']);
 
 /** Laravel's layout tag for the session's CSRF token: <meta name="csrf-token" content="{{ csrf_token() }}">. */
 const CSRF_TOKEN = 'meta[name="csrf-token"]';
@@ -357,19 +374,51 @@ function openOnLoad() {
     }
 }
 
-// A refused field inside a dialog is its autofocus's to focus. preventScroll, then centred: the browser scrolls only as
-// far as the caret, so a field at the bottom of the screen would keep its error line below the fold.
+// A refused field inside a dialog is its autofocus's to focus. A hidden one (a textarea an editor replaced, a file
+// input a button stands for) is skipped for the next one seen, as is one that takes no focus (a disabled field, a radio
+// group with no enabled radio). preventScroll, then centred: the browser scrolls only as far as the caret, so a field
+// at the bottom of the screen would keep its error line below the fold.
 function focusInvalidOnLoad() {
     if (document.querySelector(OPEN_MODAL)) {
         return;
     }
 
-    const field = [...document.querySelectorAll(OPTED_IN_INVALID_FIELDS)].find((invalid) => !invalid.closest('dialog'));
+    for (const refused of document.querySelectorAll(OPTED_IN_INVALID_FIELDS)) {
+        const field = !refused.closest('dialog') && isSeen(refused) ? fieldOf(refused) : null;
 
-    if (field) {
-        field.focus({preventScroll: true});
-        field.scrollIntoView({block: 'center'});
+        if (field && takesFocus(field)) {
+            refused.scrollIntoView(SCROLLED_TO_MIDDLE);
+
+            return;
+        }
     }
+}
+
+/** The control that takes the focus for a refused element: a radio group's checked radio, else its first enabled one. */
+function fieldOf(refused) {
+    if (!refused.matches(RADIO_GROUP)) {
+        return refused;
+    }
+
+    const radios = [...refused.querySelectorAll(ENABLED_RADIOS)];
+
+    return radios.find((radio) => radio.checked) ?? radios[0] ?? null;
+}
+
+// focus() refuses quietly (a disabled field, a radio hidden inside a group seen): only the focus it moved counts.
+function takesFocus(field) {
+    field.focus({preventScroll: true});
+
+    return document.activeElement === field;
+}
+
+// Without checkVisibility() (Safari before 17.4), a field is seen when it has a box and its visibility shows it.
+function isSeen(field) {
+    if ('checkVisibility' in Element.prototype) {
+        return field.checkVisibility(SEEN);
+    }
+
+    return field.getClientRects().length > 0 && !HIDING_VISIBILITIES.has(getComputedStyle(field).visibility);
 }
 
 function lightDismissIsNative() {

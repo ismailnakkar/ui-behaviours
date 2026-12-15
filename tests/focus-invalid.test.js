@@ -78,6 +78,117 @@ describe('data-focus-invalid on install', () => {
         expect(focusedAndCentred()).toEqual([[], []]);
     });
 
+    // happy-dom's checkVisibility() reads display, visibility and opacity, but not a browser's [hidden] rule.
+    it('skips a hidden refused field for the next one seen', async () => {
+        await install(`
+            <form data-focus-invalid>
+                <div style="display: none"><textarea name="body" aria-invalid="true"></textarea></div>
+                <input name="secret" aria-invalid="true" style="visibility: hidden">
+                <input name="file" type="file" aria-invalid="true" style="opacity: 0">
+                <input name="title" aria-invalid="true">
+            </form>`);
+
+        expect(focusedAndCentred()).toEqual([['title'], ['title']]);
+    });
+
+    it('does nothing when every refused field is hidden', async () => {
+        await install(`
+            <form data-focus-invalid>
+                <textarea name="body" aria-invalid="true" style="display: none"></textarea>
+                <input name="file" type="file" aria-invalid="true" style="opacity: 0">
+            </form>`);
+
+        expect(focusedAndCentred()).toEqual([[], []]);
+    });
+
+    // happy-dom gives every element a box, so only the visibility half of the fallback shows here.
+    it('skips a hidden refused field where checkVisibility() is missing', async () => {
+        const checkVisibility = Object.getOwnPropertyDescriptor(Element.prototype, 'checkVisibility');
+        delete Element.prototype.checkVisibility;
+
+        try {
+            await install(`
+                <form data-focus-invalid>
+                    <input name="secret" aria-invalid="true" style="visibility: hidden">
+                    <input name="title" aria-invalid="true">
+                </form>`);
+        } finally {
+            Object.defineProperty(Element.prototype, 'checkVisibility', checkVisibility);
+        }
+
+        expect(focusedAndCentred()).toEqual([['title'], ['title']]);
+    });
+
+    it('focuses a refused radio group\'s first enabled radio and centres the group', async () => {
+        await install(`
+            <form data-focus-invalid>
+                <fieldset name="method" role="radiogroup" aria-invalid="true">
+                    <legend>Method</legend>
+                    <input type="radio" name="bank" value="bank" disabled>
+                    <input type="radio" name="paypal" value="paypal">
+                    <input type="radio" name="usdt" value="usdt">
+                </fieldset>
+                <input name="title" aria-invalid="true">
+            </form>`);
+
+        expect(focusedAndCentred()).toEqual([['paypal'], ['method']]);
+        expect(document.activeElement.name).toBe('paypal');
+        expect(focus).toHaveBeenCalledWith({preventScroll: true});
+        expect(scrollIntoView).toHaveBeenCalledWith({block: 'center'});
+    });
+
+    it('focuses a refused radio group after an earlier refused field', async () => {
+        await install(`
+            <form data-focus-invalid>
+                <input name="title" aria-invalid="true">
+                <fieldset name="method" role="radiogroup" aria-invalid="true">
+                    <legend>Method</legend>
+                    <input type="radio" name="paypal" value="paypal">
+                </fieldset>
+            </form>`);
+
+        expect(focusedAndCentred()).toEqual([['title'], ['title']]);
+    });
+
+    it('focuses a refused radio group\'s checked radio', async () => {
+        await install(`
+            <form data-focus-invalid>
+                <fieldset name="method" aria-invalid="true">
+                    <legend>Method</legend>
+                    <input type="radio" name="paypal" value="paypal">
+                    <input type="radio" name="usdt" value="usdt" checked>
+                </fieldset>
+            </form>`);
+
+        expect(focusedAndCentred()).toEqual([['usdt'], ['method']]);
+    });
+
+    it('skips a refused radio group with no enabled radio for the next field', async () => {
+        await install(`
+            <form data-focus-invalid>
+                <fieldset name="method" role="radiogroup" aria-invalid="true">
+                    <legend>Method</legend>
+                    <input type="radio" name="bank" value="bank" disabled>
+                    <input type="radio" name="paypal" value="paypal" disabled>
+                </fieldset>
+                <input name="title" aria-invalid="true">
+            </form>`);
+
+        expect(focusedAndCentred()).toEqual([['title'], ['title']]);
+    });
+
+    // focus() on a disabled field moves nothing, so the field is tried, then left for the next.
+    it('skips a refused field that takes no focus for the next field', async () => {
+        await install(`
+            <form data-focus-invalid>
+                <input name="locked" aria-invalid="true" disabled>
+                <input name="title" aria-invalid="true">
+            </form>`);
+
+        expect(focusedAndCentred()).toEqual([['locked', 'title'], ['title']]);
+        expect(document.activeElement.name).toBe('title');
+    });
+
     it('does nothing without data-focus-invalid', async () => {
         await install('<form><input name="url" aria-invalid="true"></form>');
 

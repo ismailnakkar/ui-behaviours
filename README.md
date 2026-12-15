@@ -344,9 +344,22 @@ scrolls only as far as the caret). The page a refused submit came back as needs 
 <p id="url-error">The URL is not valid.</p>
 ```
 
-A field inside a `<dialog>` is skipped: its dialog's `autofocus` owns the focus there. Nothing moves while a modal
-dialog is open, such as a [`data-open-on-load`](#data-open-on-load) one or a [stepper](#data-steps) opened at a refused
-step. A field added later is left alone.
+A refused radio group, a `<fieldset>` or an element with `role="radiogroup"` marked `aria-invalid="true"`, gives the
+focus to its checked radio, else to its first enabled one, and the group is centred, so its legend shows.
+
+```blade
+<fieldset role="radiogroup" aria-invalid="true" aria-describedby="method-error">
+    <legend>Payout method</legend>
+    …
+</fieldset>
+```
+
+A field inside a `<dialog>` is skipped: its dialog's `autofocus` owns the focus there. A hidden field (`display: none`
+on it or above it, `visibility: hidden`, `opacity: 0`), such as a textarea a code editor replaced or a file input a
+button stands for, is skipped for the next one seen, as is one that takes no focus (a disabled field, a radio group
+with no enabled radio), and none left moves nothing. Nothing moves while a modal dialog is open, such as a
+[`data-open-on-load`](#data-open-on-load) one or a [stepper](#data-steps) opened at a refused step. A field added later
+is left alone.
 
 ### `data-show-if="name=value"` and `data-clear-on="name"`
 
@@ -743,7 +756,8 @@ The package sets attributes and the browser's own states; the app styles them:
   changes it at once: keep `data-submit-on-change` to a sort or a filter that is cheap to redo, and give the form a
   submit button for a page without script.
 - A [`data-focus-invalid`](#data-focus-invalid) page starts focus on its first refused field: point the field's
-  `aria-describedby` at its error line, so the error is read with it.
+  `aria-describedby` at its error line, so the error is read with it. A refused radio group's own `aria-describedby`
+  is read as its radio takes the focus.
 - A stepper moves focus to the new step's heading, so a screen reader starts where the step does. Hide the progress
   marks (`aria-hidden="true"`) and give the `data-step-progress` element `aria-live="polite"`.
 - Point a field's `aria-describedby` at its `data-show-if` hints' box, in an `aria-live="polite"` region, so a warning
@@ -1203,11 +1217,22 @@ test one opening on load, put its markup in place before installing, in a test f
 `vi.resetModules()` with a fresh `import()`.
 
 A [refused field](#data-focus-invalid) is focused on install, the same way: markup first. happy-dom matches no
-`:modal`, so there an open modal does not keep the field from the focus.
+`:modal`, so there an open modal does not keep the field from the focus. Its `checkVisibility()` reads `display`,
+`visibility` and `opacity` but not a browser's `[hidden]` rule, so hide a field in a test with `style="display: none"`.
 
 Run this package's suite with `npm test`: oxlint, then Vitest.
 
 ## Upgrading
+
+### From 5.2
+
+- A fix: [`data-focus-invalid`](#data-focus-invalid) skips a hidden refused field (one a code or rich-text editor
+  replaced, a hidden file input) for the next one seen, where 5.2.0 stopped at it and focused nothing a person could
+  see. Nothing to change in markup.
+- A fix: a refused radio group (a `<fieldset>` or `role="radiogroup"`) gives the focus to its checked radio, else its
+  first enabled one, where 5.2.0 focused the group, which takes no focus; a refused field that takes no focus (a
+  disabled one, a group with no enabled radio) is skipped for the next. Nothing to change in markup.
+- Require `^5.2.1` to rely on it.
 
 ### From 5.1
 
