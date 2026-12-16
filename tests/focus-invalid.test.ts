@@ -21,6 +21,14 @@ const focusedAndCentred = (): string[][] => [
 /** The focused element's name, as a refused field has one. */
 const focusedName = (): string | undefined => (document.activeElement as HTMLInputElement | null)?.name;
 
+/** happy-dom matches no :modal, so the open modal is answered for it. */
+function answerOpenModal(): void {
+    const querySelector = document.querySelector.bind(document);
+    vi.spyOn(document, 'querySelector').mockImplementation((selector: string) => (
+        selector === 'dialog:modal' ? querySelector('dialog[open]') : querySelector(selector)
+    ));
+}
+
 beforeEach(() => {
     vi.resetModules();
     focus = vi.spyOn(HTMLElement.prototype, 'focus');
@@ -65,12 +73,8 @@ describe('data-focus-invalid on install', () => {
         expect(focusedAndCentred()).toEqual([['url'], ['url']]);
     });
 
-    // happy-dom matches no :modal, so the open modal is answered for it.
     it('does nothing while a modal dialog is open', async () => {
-        const querySelector = document.querySelector.bind(document);
-        vi.spyOn(document, 'querySelector').mockImplementation((selector: string) => (
-            selector === 'dialog:modal' ? querySelector('dialog[open]') : querySelector(selector)
-        ));
+        answerOpenModal();
 
         await install(`
             <div data-focus-invalid>
@@ -283,12 +287,8 @@ describe('data-focus-invalid-fallback on install', () => {
         expect(message().hasAttribute('tabindex')).toBe(false);
     });
 
-    // happy-dom matches no :modal, so the open modal is answered for it.
     it('does nothing while a modal dialog is open', async () => {
-        const querySelector = document.querySelector.bind(document);
-        vi.spyOn(document, 'querySelector').mockImplementation((selector: string) => (
-            selector === 'dialog:modal' ? querySelector('dialog[open]') : querySelector(selector)
-        ));
+        answerOpenModal();
 
         await install(`
             <main data-focus-invalid>
@@ -298,5 +298,233 @@ describe('data-focus-invalid-fallback on install', () => {
 
         expect(document.activeElement).not.toBe(message());
         expect(message().hasAttribute('tabindex')).toBe(false);
+    });
+});
+
+/** The page's first error summary. */
+const summary = (): HTMLElement => document.querySelector<HTMLElement>('[data-error-summary]')!;
+
+// laravel-form-fields' <x-form-fields::summary>, GOV.UK's error summary: it takes the focus before any refused field.
+describe('data-error-summary on install', () => {
+    it('focuses the summary before the first refused field, without centring', async () => {
+        await install(`
+            <main data-focus-invalid>
+                <div data-error-summary tabindex="-1">
+                    <h2>There is a problem</h2>
+                    <ul><li><a href="#url">The URL is not valid.</a></li></ul>
+                </div>
+                <form><input id="url" name="url" aria-invalid="true"></form>
+            </main>`);
+
+        expect(document.activeElement).toBe(summary());
+        expect(focus.mock.contexts).toEqual([summary()]);
+        expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it('wins over the fallback message too, and gives a summary without a tabindex tabindex="-1"', async () => {
+        await install(`
+            <main data-focus-invalid>
+                <p data-focus-invalid-fallback>The form expired.</p>
+                <div data-error-summary><h2>There is a problem</h2></div>
+            </main>`);
+
+        expect(document.activeElement).toBe(summary());
+        expect(summary().getAttribute('tabindex')).toBe('-1');
+        expect(message().hasAttribute('tabindex')).toBe(false);
+    });
+
+    it('focuses the first refused field as before when the page has no summary', async () => {
+        await install(`
+            <form data-focus-invalid>
+                <p data-focus-invalid-fallback>Check the fields below.</p>
+                <input name="title" aria-invalid="true">
+            </form>`);
+
+        expect(focusedAndCentred()).toEqual([['title'], ['title']]);
+        expect(focusedName()).toBe('title');
+    });
+
+    it('focuses the fallback message as before when the page has no summary and no refused field', async () => {
+        await install(`
+            <main data-focus-invalid>
+                <p data-focus-invalid-fallback>The form expired.</p>
+            </main>`);
+
+        expect(document.activeElement).toBe(message());
+    });
+
+    it('skips a hidden summary for the first refused field', async () => {
+        await install(`
+            <form data-focus-invalid>
+                <div data-error-summary tabindex="-1" style="display: none">There is a problem</div>
+                <input name="title" aria-invalid="true">
+            </form>`);
+
+        expect(focusedAndCentred()).toEqual([['title'], ['title']]);
+    });
+
+    it('does nothing for a summary outside data-focus-invalid', async () => {
+        await install(`
+            <div data-error-summary tabindex="-1">There is a problem</div>
+            <form data-focus-invalid><input name="title" aria-invalid="true"></form>`);
+
+        expect(focusedName()).toBe('title');
+    });
+
+    it('does nothing while a modal dialog is open', async () => {
+        answerOpenModal();
+
+        await install(`
+            <main data-focus-invalid>
+                <dialog data-open-on-load><p>Save your recovery codes.</p></dialog>
+                <div data-error-summary tabindex="-1">There is a problem</div>
+                <form><input name="title" aria-invalid="true"></form>
+            </main>`);
+
+        expect(document.querySelector('dialog')!.open).toBe(true);
+        expect(document.activeElement).not.toBe(summary());
+        expect(focusedAndCentred()).toEqual([[], []]);
+    });
+
+    // A closed dialog's summary is the dialog's, not the page's: the page's own summary, else its refused field, leads.
+    it('leaves a summary inside a dialog to its dialog, for the page\'s own', async () => {
+        await install(`
+            <main data-focus-invalid>
+                <dialog><div id="boxed" data-error-summary tabindex="-1">There is a problem</div></dialog>
+                <div id="page" data-error-summary tabindex="-1">There is a problem</div>
+            </main>`);
+
+        expect(document.activeElement?.id).toBe('page');
+    });
+
+    it('leaves a summary inside a dialog to its dialog, for the page\'s refused field', async () => {
+        await install(`
+            <main data-focus-invalid>
+                <dialog>
+                    <div data-error-summary tabindex="-1">There is a problem</div>
+                    <input name="alias" aria-invalid="true">
+                </dialog>
+                <form><input name="url" aria-invalid="true"></form>
+            </main>`);
+
+        expect(focusedAndCentred()).toEqual([['url'], ['url']]);
+    });
+
+    // A dialog opened on load owns its focus: showModal() gives it to the dialog's autofocus, its summary's here.
+    it('leaves a dialog opened on load to its own autofocus summary', async () => {
+        answerOpenModal();
+
+        await install(`
+            <main data-focus-invalid>
+                <div data-error-summary tabindex="-1">There is a problem</div>
+                <dialog data-open-on-load>
+                    <div id="boxed" data-error-summary tabindex="-1" autofocus>There is a problem</div>
+                    <input name="alias" aria-invalid="true">
+                </dialog>
+            </main>`);
+
+        expect(focus.mock.contexts).not.toContain(summary());
+        expect(focusedAndCentred()[1]).toEqual([]);
+    });
+});
+
+/** Clicks the summary's link to #id; tells whether the browser's own jump was kept. */
+function clickLinkTo(id: string, init: MouseEventInit = {}): boolean {
+    const link = document.querySelector<HTMLAnchorElement>(`a[href="#${id}"]`)!;
+
+    return link.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, ...init}));
+}
+
+/** A summary with a link to each id. */
+const summaryTo = (...ids: string[]): string => `
+    <div data-error-summary tabindex="-1">
+        <ul>${ids.map((id) => `<li><a href="#${id}">Refused.</a></li>`).join('')}</ul>
+    </div>`;
+
+// Without script, the browser jumps to the control at the top of the screen, cutting off its label or legend.
+describe('data-error-summary links', () => {
+    it('focuses the named field without the jump, then centres it', async () => {
+        await install(`
+            <main data-focus-invalid>
+                ${summaryTo('url')}
+                <form><input id="url" name="url" aria-invalid="true"></form>
+            </main>`);
+        focus.mockClear();
+
+        expect(clickLinkTo('url')).toBe(false);
+        expect(focusedAndCentred()).toEqual([['url'], ['url']]);
+        expect(focus).toHaveBeenCalledWith({preventScroll: true});
+    });
+
+    it('gives a refused radio group\'s link its checked radio and centres the group', async () => {
+        await install(`
+            <main data-focus-invalid>
+                ${summaryTo('method')}
+                <fieldset name="group" aria-invalid="true">
+                    <legend>Method</legend>
+                    <input type="radio" id="method" name="first" disabled>
+                    <input type="radio" id="method-2" name="second">
+                    <input type="radio" id="method-3" name="third" checked>
+                </fieldset>
+            </main>`);
+        focus.mockClear();
+
+        expect(clickLinkTo('method')).toBe(false);
+        expect(focusedAndCentred()).toEqual([['third'], ['group']]);
+    });
+
+    it('gives a refused radio group\'s link its first enabled radio when the first is disabled', async () => {
+        await install(`
+            <main data-focus-invalid>
+                ${summaryTo('method')}
+                <fieldset name="group" role="radiogroup" aria-invalid="true">
+                    <input type="radio" id="method" name="first" disabled>
+                    <input type="radio" id="method-2" name="second">
+                </fieldset>
+            </main>`);
+        focus.mockClear();
+
+        expect(clickLinkTo('method')).toBe(false);
+        expect(focusedAndCentred()).toEqual([['second'], ['group']]);
+    });
+
+    // laravel-form-fields' captcha container is printed with tabindex="-1", so it takes the focus.
+    it('focuses and centres a captcha container', async () => {
+        await install(`
+            <main data-focus-invalid>
+                ${summaryTo('captcha')}
+                <div id="captcha" tabindex="-1"></div>
+            </main>`);
+
+        expect(clickLinkTo('captcha')).toBe(false);
+        expect(document.activeElement?.id).toBe('captcha');
+        expect(scrollIntoView.mock.contexts).toEqual([document.getElementById('captcha')]);
+    });
+
+    it('leaves the browser\'s jump to a target that is missing or takes no focus', async () => {
+        await install(`
+            <main data-focus-invalid>
+                ${summaryTo('gone', 'locked')}
+                <input id="locked" name="locked" aria-invalid="true" disabled>
+            </main>`);
+
+        expect(clickLinkTo('gone')).toBe(true);
+        expect(clickLinkTo('locked')).toBe(true);
+        expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it('leaves a modified click, or a summary outside data-focus-invalid, to the browser', async () => {
+        await install(`
+            ${summaryTo('title')}
+            <form data-focus-invalid>
+                ${summaryTo('url')}
+                <input id="url" name="url" aria-invalid="true">
+                <input id="title" name="title">
+            </form>`);
+        focus.mockClear();
+
+        expect(clickLinkTo('url', {ctrlKey: true})).toBe(true);
+        expect(clickLinkTo('title')).toBe(true);
+        expect(focus).not.toHaveBeenCalled();
     });
 });

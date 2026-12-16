@@ -29,7 +29,7 @@ or a later 0.10 release, an optional peer dependency (`npm i cally`). Type decla
 
 Call `installUiBehaviours()` once from the layout's script, on every page, after the page is parsed (a module or a
 deferred script): it also opens the page's `data-open-on-load` dialogs, shows each stepper at the step it opens at,
-focuses the first [refused field](#data-focus-invalid) and measures each scrolling table's sticky head and foot for the
+focuses the page's [error summary, else its first refused field](#data-focus-invalid) and measures each scrolling table's sticky head and foot for the
 [scrollbar insets](#scrollbars). A second call does nothing.
 
 ```js
@@ -72,7 +72,8 @@ Then mark up the page:
 | [`closedby="any"`](#closedbyany) | a dialog | closes it on a backdrop click |
 | [`data-open-on-load`](#data-open-on-load) | a dialog | opens it on install |
 | [`data-steps`](#data-steps) | a dialog or any box | shows its `data-step` sections one at a time |
-| [`data-focus-invalid`](#data-focus-invalid) | `<body>` or a form | focuses its first `aria-invalid="true"` field on install |
+| [`data-focus-invalid`](#data-focus-invalid) | `<body>` or a form | focuses its error summary, else its first `aria-invalid="true"` field, on install |
+| [`data-error-summary`](#data-focus-invalid) | an error summary under `data-focus-invalid` | takes the focus on install before any refused field; its links focus and centre their control |
 | [`data-focus-invalid-fallback`](#data-focus-invalid) | an error message under `data-focus-invalid` | takes the focus on install when no refused field does |
 | [`data-show-if="name=value"`](#data-show-ifnamevalue-and-data-clear-onname) | any element in a form | shows it only while the radio, checkbox or select `name` holds that value |
 | [`data-clear-on="name"`](#data-show-ifnamevalue-and-data-clear-onname) | a field in a form | empties it when another radio `name` is picked |
@@ -363,9 +364,31 @@ with no enabled radio), and none left moves nothing. Nothing moves while a modal
 [`data-open-on-load`](#data-open-on-load) one or a [stepper](#data-steps) opened at a refused step. A field added later
 is left alone.
 
-When no refused field takes the focus (none is refused, or each is skipped), the first error message under it marked
+An error summary under it, marked `data-error-summary` (laravel-form-fields' `<x-form-fields::summary>` prints it with
+`tabindex="-1"`), takes the focus before any refused field, GOV.UK's
+[error summary](https://design-system.service.gov.uk/components/error-summary/) pattern: the person hears how many
+things to fix and reaches each by its link. The focus scrolls it into view as the browser does, only when it is out of
+view. One without a `tabindex` is given `tabindex="-1"`. A hidden summary is skipped, and so is one inside a
+`<dialog>`: it is the dialog's, not the page's, so the page's own summary, else its first refused field, takes the
+focus. A dialog that opens on load with a summary gives it the focus by `autofocus` (`showModal()` focuses it), and
+nothing on the page moves while that modal is open. Without a summary, the first refused field leads, exactly as
+before.
+
+```blade
+<x-form-fields::summary />
+{{-- <div class="ff-error-summary" data-error-summary tabindex="-1"> … <a href="#url">The URL is not valid.</a> … --}}
+```
+
+A click on a summary's link (a plain left click) focuses the control it names without the browser's jump, which would
+put the control at the top of the screen with its label or legend cut off, and centres it as a refused field is on
+install. A link to a refused radio group's radio (laravel-form-fields links the first) gives the focus to the group's
+checked radio, else its first enabled one, and centres the group. A captcha container printed with `tabindex="-1"`
+takes the focus as a field does. A target that is missing or takes no focus, a modified click, and a summary outside
+`data-focus-invalid` are left to the browser.
+
+When no summary or refused field takes the focus (none is refused, or each is skipped), the first error message under it marked
 `data-focus-invalid-fallback` takes it instead: a refusal that names no field on the page, such as an expired form or
-a summary whose fields are gone. A refused field always wins over the message, so a page may print both. Print the
+a refusal whose fields are gone. A summary or a refused field always wins over the message, so a page may print both. Print the
 message with `tabindex="-1"`, which lets script focus it while Tab skips it; one without a `tabindex` is given it. A
 message inside a dialog or hidden is skipped as a field is, and the focus scrolls it into view only when it is out of
 view. Without the attribute, nothing moves.
@@ -768,7 +791,9 @@ The package sets attributes and the browser's own states; the app styles them:
 - A change that submits moves the page under the user, and on some desktop browsers an arrow key on a closed select
   changes it at once: keep `data-submit-on-change` to a sort or a filter that is cheap to redo, and give the form a
   submit button for a page without script.
-- A [`data-focus-invalid`](#data-focus-invalid) page starts focus on its first refused field: point the field's
+- A [`data-focus-invalid`](#data-focus-invalid) page with an error summary starts focus on it, as GOV.UK's does: it is
+  read from its heading, and its links reach each refused control. Without one, it starts focus on its first refused
+  field: point the field's
   `aria-describedby` at its error line, so the error is read with it. A refused radio group's own `aria-describedby`
   is read as its radio takes the focus. With no refused field, a `data-focus-invalid-fallback` message takes the
   focus and is read itself: give it the whole sentence, not a heading alone.
@@ -1139,7 +1164,7 @@ stylesheet does.
 
 | Import | Does |
 |---|---|
-| `installUiBehaviours()` | listens on the document for every behaviour above, opens the `data-open-on-load` dialogs, starts each [countdown](#counting-down-a-wait), shows each stepper at the step it opens at, focuses the first [refused field](#data-focus-invalid), else the page's `data-focus-invalid-fallback` message, and keeps each scrolling table's [scrollbar insets](#scrollbars); later calls do nothing |
+| `installUiBehaviours()` | listens on the document for every behaviour above, opens the `data-open-on-load` dialogs, starts each [countdown](#counting-down-a-wait), shows each stepper at the step it opens at, focuses the page's [error summary](#data-focus-invalid), else its first refused field, else its `data-focus-invalid-fallback` message, moves the focus to the control a summary's link names, and keeps each scrolling table's [scrollbar insets](#scrollbars); later calls do nothing |
 | `installSendHold()`, from `@ismailnakkar/ui-behaviours/send` | the [send hold](#sending-a-form) alone, with the page's hold boot (the guard, the [declared waits](#waiting-for-a-script)), for a page that runs no `installUiBehaviours()`; the entry installs nothing until called, and later calls do nothing |
 | `hold(button, reason, {busy, label, waitingLabel, afterPress})`, `release(button, reason)`, `onceOpen(button, then)`, `claim(name)`, `declared(name, within)`, `say(words)`, from `@ismailnakkar/ui-behaviours/hold` | [hold a button](#holding-a-button) while something it waits for is pending and act once it really opens, [claim or find](#waiting-for-a-script) the buttons declared to wait for a script, and say a waiter's words in the status region; the entry installs nothing |
 | `startCountdown(button, seconds)` | [counts](#counting-down-a-wait) `seconds` down on a button in its `data-countdown-words`, held for `cooldown` and claimed, and opens it at zero with a `ui-behaviours:countdown-end` event; returns nothing |
@@ -1233,13 +1258,22 @@ test one opening on load, put its markup in place before installing, in a test f
 A [refused field](#data-focus-invalid) is focused on install, the same way: markup first. happy-dom matches no
 `:modal`, so there an open modal does not keep the field from the focus. Its `checkVisibility()` reads `display`,
 `visibility` and `opacity` but not a browser's `[hidden]` rule, so hide a field in a test with `style="display: none"`.
-A `data-focus-invalid-fallback` message is focused the same way when no refused field is: check
-`document.activeElement`.
+A `data-error-summary`, and a `data-focus-invalid-fallback` message when no summary or refused field takes the focus,
+are focused the same way: check `document.activeElement`.
 
 Run this package's suite with `npm test`: oxlint, the type check, then Vitest. The package is written in TypeScript and
 `npm run build` compiles it, with its declarations, into `dist/`, the only folder it publishes.
 
 ## Upgrading
+
+### From 5.3
+
+- [`data-error-summary`](#data-focus-invalid), new: under `data-focus-invalid`, an error summary (laravel-form-fields'
+  `<x-form-fields::summary>`) takes the focus on install before the first refused field, GOV.UK's pattern, and a click
+  on one of its links focuses and centres the control it names (a refused radio group's checked, else first enabled,
+  radio; the group centred). A summary inside a `<dialog>` is the dialog's: give it `autofocus`. Nothing to change on a
+  page without a summary: the first refused field, else `data-focus-invalid-fallback`, still takes the focus.
+- Require `^5.4.0` to rely on the summary.
 
 ### From 5.2
 

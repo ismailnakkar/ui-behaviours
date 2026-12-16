@@ -7,7 +7,7 @@ import {installCountdowns} from './countdown.js';
 import {closeModal, closeOnBackdrop, openOnLoad, pressBackdrop, showModal} from './dialogs.js';
 import {dismissBanner} from './dismiss.js';
 import {closeDropdownsOnEscape, closeDropdownsOutside} from './dropdown.js';
-import {focusInvalidOnLoad} from './focus-invalid.js';
+import {focusInvalidOnLoad, focusSummaryTarget} from './focus-invalid.js';
 import {once} from './helpers.js';
 import {installOpeningPress} from './opening-press.js';
 import {installScrollbarInsets} from './scrollbar.js';
@@ -23,9 +23,10 @@ export {post} from './post.js';
  * Listens on the document for every behaviour, installs the send hold (which boots the page's holds: the guard and the
  * declared waits), counts down each `cooldown` button's data-countdown-seconds in its data-countdown-words (`:time` for
  * the time left in words) and opens it at zero, opens the data-open-on-load dialogs, shows each data-steps stepper at
- * the step it opens at, focuses and centres the first `aria-invalid="true"` field under a data-focus-invalid outside
- * any dialog, not hidden and taking the focus (a refused radio group's checked, else first enabled, radio takes it)
- * while no modal is open, else focuses the page's data-focus-invalid-fallback message, and keeps each scrolling
+ * the step it opens at, focuses the page's data-error-summary under a data-focus-invalid while no modal is open, else
+ * focuses and centres the first `aria-invalid="true"` field under it outside any dialog, not hidden and taking the focus
+ * (a refused radio group's checked, else first enabled, radio takes it), else focuses the page's
+ * data-focus-invalid-fallback message, moves the focus to the control a summary's link names, and keeps each scrolling
  * table's scrollbar insets, measured from its sticky head and foot. Later calls do nothing.
  */
 export const installUiBehaviours: () => void = once(() => {
@@ -50,6 +51,7 @@ export const installUiBehaviours: () => void = once(() => {
     document.addEventListener('pointerdown', pressBackdrop);
     document.addEventListener('click', closeOnBackdrop);
     document.addEventListener('click', dismissBanner);
+    document.addEventListener('click', focusSummaryTarget);
     document.addEventListener('click', closeDropdownsOutside);
     document.addEventListener('keydown', closeDropdownsOnEscape);
 

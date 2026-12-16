@@ -18,6 +18,11 @@ export function closestTo<E extends Element = HTMLElement>({target}: Event, sele
     return target instanceof Element ? target.closest<E>(selector) : null;
 }
 
+/** A click that opens a link elsewhere (a new tab, a new window, a download), not a plain left click. */
+export function opensElsewhere(event: MouseEvent): boolean {
+    return event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+}
+
 /** A submit's method and target values the behaviours act on. */
 export const GET = 'get';
 export const DIALOG = 'dialog';

@@ -1,4 +1,4 @@
-import {closestTo} from './helpers.js';
+import {closestTo, opensElsewhere} from './helpers.js';
 import {openByPress} from './opening-press.js';
 
 /** closedby's light-dismiss value, polyfilled where the browser lacks it. */
@@ -9,8 +9,7 @@ let pressedBackdrop: HTMLDialogElement | null = null;
 
 /** A link clicked to open elsewhere: a new tab, a new window, a download. */
 function followsLink(opener: Element, event: MouseEvent): boolean {
-    return opener instanceof HTMLAnchorElement
-        && (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
+    return opener instanceof HTMLAnchorElement && opensElsewhere(event);
 }
 
 /**
