@@ -640,4 +640,63 @@ describe('data-focus-proxy', () => {
         expect(clickLinkTo('tags')).toBe(false);
         expect(focusedAndCentred()).toEqual([['tags-control', 'tags'], ['tags']]);
     });
+
+    // A Tom Select with its one choice made: its typing input is transparent and off-screen until it has the focus.
+    it('focuses and centres a transparent proxy on install', async () => {
+        await install(`
+            <form data-focus-invalid>
+                <select name="folder" aria-invalid="true" data-focus-proxy="folder-ts-control"><option>a</option></select>
+                <input id="folder-ts-control" name="folder-control" style="opacity: 0; position: absolute; left: -10000px">
+            </form>`);
+
+        expect(focusedAndCentred()).toEqual([['folder-control'], ['folder-control']]);
+        expect(focusedName()).toBe('folder-control');
+    });
+
+    it('focuses and centres the transparent proxy of a summary link\'s target, without the jump', async () => {
+        await install(`
+            <main data-focus-invalid>
+                ${summaryTo('folder')}
+                <select id="folder" name="folder" aria-invalid="true" data-focus-proxy="folder-ts-control"></select>
+                <input id="folder-ts-control" name="folder-control" style="opacity: 0">
+            </main>`);
+        focus.mockClear();
+
+        expect(clickLinkTo('folder')).toBe(false);
+        expect(focusedAndCentred()).toEqual([['folder-control'], ['folder-control']]);
+        expect(focusedName()).toBe('folder-control');
+    });
+
+    it.each([
+        ['display: none', 'style="opacity: 0; display: none"'],
+        ['visibility: hidden', 'style="opacity: 0; visibility: hidden"'],
+        ['disabled', 'style="opacity: 0" disabled'],
+        ['inert', 'style="opacity: 0" inert'],
+    ])('still skips a transparent proxy that is %s', async (_, attributes) => {
+        await install(`
+            <form data-focus-invalid>
+                <textarea name="body" aria-invalid="true" data-focus-proxy="body-editor" style="display: none"></textarea>
+                <input id="body-editor" name="body-editor" ${attributes}>
+                <input name="title" aria-invalid="true">
+            </form>`);
+
+        expect(scrollIntoView.mock.contexts).toEqual([document.querySelector('[name="title"]')]);
+        expect(focusedName()).toBe('title');
+    });
+
+    it('skips a proxy inside a transparent element, its whole widget out of sight', async () => {
+        await install(`
+            <form data-focus-invalid>
+                <div style="opacity: 0">
+                    <div>
+                        <select name="tags" aria-invalid="true" data-focus-proxy="tags-ts-control"></select>
+                        <input id="tags-ts-control" name="tags-control">
+                    </div>
+                </div>
+                <input name="title" aria-invalid="true">
+            </form>`);
+
+        expect(focusedAndCentred()).toEqual([['title'], ['title']]);
+        expect(focusedName()).toBe('title');
+    });
 });

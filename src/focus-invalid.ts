@@ -33,11 +33,14 @@ const OPEN_MODAL = 'dialog:modal';
  */
 const FOCUS_PROXY = 'data-focus-proxy';
 
-/**
- * checkVisibility()'s checks for a field a person can see and focus: visibility: hidden takes no focus, opacity: 0
- * shows nothing.
- */
-const SEEN: CheckVisibilityOptions = {visibilityProperty: true, opacityProperty: true};
+/** checkVisibility()'s check for an element that can take the focus: visibility: hidden takes none. */
+const SHOWN: CheckVisibilityOptions = {visibilityProperty: true};
+
+/** Its checks for a field a person can see as well: opacity: 0 takes the focus but shows nothing. */
+const SEEN: CheckVisibilityOptions = {...SHOWN, opacityProperty: true};
+
+/** The computed opacity that shows nothing. */
+const TRANSPARENT = '0';
 
 /** The computed visibility values that hide an element. */
 const HIDING_VISIBILITIES = new Set(['hidden', 'collapse']);
@@ -153,14 +156,17 @@ function fieldOf(refused: HTMLElement): HTMLElement | null {
     return radios.find((radio) => radio.checked) ?? radios[0] ?? null;
 }
 
-// The element a control a widget hides names in data-focus-proxy, focused without scrolling when it is seen and takes
-// the focus. It goes first even when the control itself would take the focus: a Tom Select's select is hidden from
-// sight only, so it still has a box and takes a focus no one would see. Null leaves the control to the usual checks.
+// The element a control a widget hides names in data-focus-proxy, focused without scrolling when it is shown and takes
+// the focus. Its own opacity: 0 is the widget's doing, not a hidden field: a Tom Select with its one choice made keeps
+// its typing input transparent until it has the focus. Transparent above it, the whole widget is out of sight, and it
+// is skipped as a field there is. It goes first even when the control itself would take the focus: a Tom Select's select
+// is hidden from sight only, so it still has a box and takes a focus no one would see. Null leaves the control to the
+// usual checks.
 function focusedProxyOf(control: HTMLElement): HTMLElement | null {
     const id = control.getAttribute(FOCUS_PROXY);
     const proxy = id ? document.getElementById(id) : null;
 
-    return proxy && isSeen(proxy) && takesFocus(proxy) ? proxy : null;
+    return proxy && isShown(proxy) && !isInsideTransparent(proxy) && takesFocus(proxy) ? proxy : null;
 }
 
 // focus() refuses quietly (a disabled field, a radio hidden inside a group seen): only the focus it moved counts.
@@ -170,10 +176,25 @@ function takesFocus(field: HTMLElement): boolean {
     return document.activeElement === field;
 }
 
-// Without checkVisibility() (Safari before 17.4), a field is seen when it has a box and its visibility shows it.
+/** Whether an element above this one is transparent, which hides all it holds. */
+function isInsideTransparent(element: Element): boolean {
+    for (let above = element.parentElement; above; above = above.parentElement) {
+        if (getComputedStyle(above).opacity === TRANSPARENT) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 function isSeen(field: Element): boolean {
+    return isShown(field, SEEN);
+}
+
+// Without checkVisibility() (Safari before 17.4), a field is shown when it has a box and its visibility shows it.
+function isShown(field: Element, checks: CheckVisibilityOptions = SHOWN): boolean {
     if ('checkVisibility' in Element.prototype) {
-        return field.checkVisibility(SEEN);
+        return field.checkVisibility(checks);
     }
 
     return field.getClientRects().length > 0 && !HIDING_VISIBILITIES.has(getComputedStyle(field).visibility);

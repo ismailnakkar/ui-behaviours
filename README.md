@@ -369,8 +369,11 @@ A control a widget hides (a rich-text or code editor's textarea, a Tom Select's 
 the id of the visible element that takes the focus for it: the editor's editable area, Tom Select's typing input
 (`<id>-ts-control`). When that control is refused, the proxy takes the focus and is centred in its place, and a
 summary's link to the control does the same. The proxy goes first even when the control could take the focus itself,
-as Tom Select's select can (it is hidden from sight only). A proxy that is missing, hidden or takes no focus leaves the
-control as it would be without one: focused when seen, else skipped for the next field.
+as Tom Select's select can (it is hidden from sight only). A proxy may be transparent itself (`opacity: 0`), as Tom
+Select's typing input is once its one choice is made, until it has the focus: the widget shows the focus in its place.
+A proxy that is missing, hidden (`display: none`, `visibility: hidden`, or inside a transparent element) or takes no
+focus (disabled, `inert`) leaves the control as it would be without one: focused when seen, else skipped for the next
+field.
 
 ```blade
 <select id="tags" name="tags[]" multiple aria-invalid="true" data-focus-proxy="tags-ts-control">…</select>
@@ -1278,6 +1281,15 @@ Run this package's suite with `npm test`: oxlint, the type check, then Vitest. T
 `npm run build` compiles it, with its declarations, into `dist/`, the only folder it publishes.
 
 ## Upgrading
+
+### From 5.5
+
+- A fix: a [`data-focus-proxy`](#data-focus-invalid) element that is transparent itself (`opacity: 0`) takes the focus,
+  on install and from a summary's link, where 5.5.0 skipped it: a Tom Select with its one choice made keeps its typing
+  input so until it has the focus. A proxy that is hidden, inside a transparent element, disabled or `inert` is still
+  skipped, as is a transparent refused field with no proxy. Nothing to change in markup; drop a style that kept the
+  proxy opaque for this, such as `.input-hidden .ts-control > input { opacity: 1; }`.
+- Require `^5.5.1` to rely on it.
 
 ### From 5.4
 
