@@ -1,6 +1,8 @@
 import {closestTo, isRadio, moveFocusTo, opensElsewhere} from './helpers.js';
 
-/** Where the page opted in, its error summary (laravel-form-fields' <x-form-fields::summary>): GOV.UK's pattern. */
+/**
+ * Where the page opted in, its error summary (laravel-form-fields' <x-form-fields::error-summary>): GOV.UK's pattern.
+ */
 const OPTED_IN_SUMMARIES = '[data-focus-invalid] [data-error-summary]';
 
 /** A link in an opted-in summary to a control on the page. */
@@ -24,6 +26,12 @@ const REFUSED_RADIO_GROUP = '[role="radiogroup"][aria-invalid="true"], fieldset[
 const SCROLLED_TO_MIDDLE: ScrollIntoViewOptions = {block: 'center'};
 
 const OPEN_MODAL = 'dialog:modal';
+
+/**
+ * data-focus-proxy="<id>": on a control a widget hides (a rich-text or code editor's textarea, a Tom Select's select),
+ * the id of the visible element that takes the focus for it.
+ */
+const FOCUS_PROXY = 'data-focus-proxy';
 
 /**
  * checkVisibility()'s checks for a field a person can see and focus: visibility: hidden takes no focus, opacity: 0
@@ -53,8 +61,9 @@ export function focusInvalidOnLoad(): void {
 /**
  * A click on an opted-in summary's link: the control it names takes the focus as it would on load (a refused radio
  * group's checked, else first enabled, radio) and is centred (a radio's group), so its label or legend above and its
- * error line below show, where the browser's jump would put the control at the top of the screen. A target that is
- * missing or takes no focus is left to the browser's jump, as is a modified click.
+ * error line below show, where the browser's jump would put the control at the top of the screen. A control a widget
+ * hides hands both to its data-focus-proxy element. A target that is missing or takes no focus (nor its proxy) is left
+ * to the browser's jump, as is a modified click.
  */
 export function focusSummaryTarget(event: MouseEvent): void {
     const link = closestTo<HTMLAnchorElement>(event, OPTED_IN_SUMMARY_LINKS);
@@ -65,6 +74,15 @@ export function focusSummaryTarget(event: MouseEvent): void {
 
     // The href as printed, "#" and the id: a hash read back from the URL comes percent-encoded.
     const target = document.getElementById(link.getAttribute('href')?.slice(1) ?? '');
+    const proxy = target ? focusedProxyOf(target) : null;
+
+    if (proxy) {
+        event.preventDefault();
+        proxy.scrollIntoView(SCROLLED_TO_MIDDLE);
+
+        return;
+    }
+
     const group = isRadio(target) ? target.closest<HTMLElement>(REFUSED_RADIO_GROUP) : null;
     const field = group ? fieldOf(group) : target;
 
@@ -74,13 +92,26 @@ export function focusSummaryTarget(event: MouseEvent): void {
     }
 }
 
-// A refused field inside a dialog is its autofocus's to focus. A hidden one (a textarea an editor replaced, a file
-// input a button stands for) is skipped for the next one seen, as is one that takes no focus (a disabled field, a radio
-// group with no enabled radio). preventScroll, then centred: the browser scrolls only as far as the caret, so a field
+// A refused field inside a dialog is its autofocus's to focus. One a widget hides hands the focus to its
+// data-focus-proxy element. A hidden one (a textarea an editor replaced with no proxy named, a file input a button
+// stands for) is skipped for the next one seen, as is one that takes no focus (a disabled field, a radio group with no
+// enabled radio). preventScroll, then centred: the browser scrolls only as far as the caret, so a field
 // at the bottom of the screen would keep its error line below the fold. Tells whether one took the focus.
 function focusRefusedField(): boolean {
     for (const refused of document.querySelectorAll<HTMLElement>(OPTED_IN_INVALID_FIELDS)) {
-        const field = !refused.closest('dialog') && isSeen(refused) ? fieldOf(refused) : null;
+        if (refused.closest('dialog')) {
+            continue;
+        }
+
+        const proxy = focusedProxyOf(refused);
+
+        if (proxy) {
+            proxy.scrollIntoView(SCROLLED_TO_MIDDLE);
+
+            return true;
+        }
+
+        const field = isSeen(refused) ? fieldOf(refused) : null;
 
         if (field && takesFocus(field)) {
             refused.scrollIntoView(SCROLLED_TO_MIDDLE);
@@ -120,6 +151,16 @@ function fieldOf(refused: HTMLElement): HTMLElement | null {
     const radios = [...refused.querySelectorAll<HTMLInputElement>(ENABLED_RADIOS)];
 
     return radios.find((radio) => radio.checked) ?? radios[0] ?? null;
+}
+
+// The element a control a widget hides names in data-focus-proxy, focused without scrolling when it is seen and takes
+// the focus. It goes first even when the control itself would take the focus: a Tom Select's select is hidden from
+// sight only, so it still has a box and takes a focus no one would see. Null leaves the control to the usual checks.
+function focusedProxyOf(control: HTMLElement): HTMLElement | null {
+    const id = control.getAttribute(FOCUS_PROXY);
+    const proxy = id ? document.getElementById(id) : null;
+
+    return proxy && isSeen(proxy) && takesFocus(proxy) ? proxy : null;
 }
 
 // focus() refuses quietly (a disabled field, a radio hidden inside a group seen): only the focus it moved counts.

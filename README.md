@@ -75,6 +75,7 @@ Then mark up the page:
 | [`data-focus-invalid`](#data-focus-invalid) | `<body>` or a form | focuses its error summary, else its first `aria-invalid="true"` field, on install |
 | [`data-error-summary`](#data-focus-invalid) | an error summary under `data-focus-invalid` | takes the focus on install before any refused field; its links focus and centre their control |
 | [`data-focus-invalid-fallback`](#data-focus-invalid) | an error message under `data-focus-invalid` | takes the focus on install when no refused field does |
+| [`data-focus-proxy="id"`](#data-focus-invalid) | a control a widget hides, under `data-focus-invalid` | names the visible element that takes the focus for it, on install and from a summary's link |
 | [`data-show-if="name=value"`](#data-show-ifnamevalue-and-data-clear-onname) | any element in a form | shows it only while the radio, checkbox or select `name` holds that value |
 | [`data-clear-on="name"`](#data-show-ifnamevalue-and-data-clear-onname) | a field in a form | empties it when another radio `name` is picked |
 | [`data-check-all="name"`](#data-check-allname) | a header checkbox | checks every row named `name` |
@@ -364,8 +365,19 @@ with no enabled radio), and none left moves nothing. Nothing moves while a modal
 [`data-open-on-load`](#data-open-on-load) one or a [stepper](#data-steps) opened at a refused step. A field added later
 is left alone.
 
-An error summary under it, marked `data-error-summary` (laravel-form-fields' `<x-form-fields::summary>` prints it with
-`tabindex="-1"`), takes the focus before any refused field, GOV.UK's
+A control a widget hides (a rich-text or code editor's textarea, a Tom Select's select) names, in `data-focus-proxy`,
+the id of the visible element that takes the focus for it: the editor's editable area, Tom Select's typing input
+(`<id>-ts-control`). When that control is refused, the proxy takes the focus and is centred in its place, and a
+summary's link to the control does the same. The proxy goes first even when the control could take the focus itself,
+as Tom Select's select can (it is hidden from sight only). A proxy that is missing, hidden or takes no focus leaves the
+control as it would be without one: focused when seen, else skipped for the next field.
+
+```blade
+<select id="tags" name="tags[]" multiple aria-invalid="true" data-focus-proxy="tags-ts-control">…</select>
+```
+
+An error summary under it, marked `data-error-summary` (laravel-form-fields' `<x-form-fields::error-summary>` prints
+it with `tabindex="-1"`), takes the focus before any refused field, GOV.UK's
 [error summary](https://design-system.service.gov.uk/components/error-summary/) pattern: the person hears how many
 things to fix and reaches each by its link. The focus scrolls it into view as the browser does, only when it is out of
 view. One without a `tabindex` is given `tabindex="-1"`. A hidden summary is skipped, and so is one inside a
@@ -375,7 +387,7 @@ nothing on the page moves while that modal is open. Without a summary, the first
 before.
 
 ```blade
-<x-form-fields::summary />
+<x-form-fields::error-summary />
 {{-- <div class="ff-error-summary" data-error-summary tabindex="-1"> … <a href="#url">The URL is not valid.</a> … --}}
 ```
 
@@ -383,7 +395,8 @@ A click on a summary's link (a plain left click) focuses the control it names wi
 put the control at the top of the screen with its label or legend cut off, and centres it as a refused field is on
 install. A link to a refused radio group's radio (laravel-form-fields links the first) gives the focus to the group's
 checked radio, else its first enabled one, and centres the group. A captcha container printed with `tabindex="-1"`
-takes the focus as a field does. A target that is missing or takes no focus, a modified click, and a summary outside
+takes the focus as a field does, and a control with a [`data-focus-proxy`](#data-focus-invalid) gives it to its proxy.
+A target that is missing or takes no focus (nor its proxy), a modified click, and a summary outside
 `data-focus-invalid` are left to the browser.
 
 When no summary or refused field takes the focus (none is refused, or each is skipped), the first error message under it marked
@@ -1266,12 +1279,21 @@ Run this package's suite with `npm test`: oxlint, the type check, then Vitest. T
 
 ## Upgrading
 
+### From 5.4
+
+- [`data-focus-proxy="id"`](#data-focus-invalid), new and opt-in: on a control a widget hides (a rich-text or code
+  editor's textarea, a Tom Select's select) under `data-focus-invalid`, it names the visible element that takes the
+  focus for it, when the control is the first refused field on install and when a summary's link names it; the proxy
+  is centred. A missing, hidden or unfocusable proxy leaves the control as before. Nothing to change on a page without
+  it.
+- Require `^5.5.0` to rely on the proxy.
+
 ### From 5.3
 
 - [`data-error-summary`](#data-focus-invalid), new: under `data-focus-invalid`, an error summary (laravel-form-fields'
-  `<x-form-fields::summary>`) takes the focus on install before the first refused field, GOV.UK's pattern, and a click
-  on one of its links focuses and centres the control it names (a refused radio group's checked, else first enabled,
-  radio; the group centred). A summary inside a `<dialog>` is the dialog's: give it `autofocus`. Nothing to change on a
+  `<x-form-fields::error-summary>`) takes the focus on install before the first refused field, GOV.UK's pattern, and a
+  click on one of its links focuses and centres the control it names (a refused radio group's checked, else first
+  enabled, radio; the group centred). A summary inside a `<dialog>` is the dialog's: give it `autofocus`. Nothing to change on a
   page without a summary: the first refused field, else `data-focus-invalid-fallback`, still takes the focus.
 - Require `^5.4.0` to rely on the summary.
 

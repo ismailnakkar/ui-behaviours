@@ -304,7 +304,8 @@ describe('data-focus-invalid-fallback on install', () => {
 /** The page's first error summary. */
 const summary = (): HTMLElement => document.querySelector<HTMLElement>('[data-error-summary]')!;
 
-// laravel-form-fields' <x-form-fields::summary>, GOV.UK's error summary: it takes the focus before any refused field.
+// laravel-form-fields' <x-form-fields::error-summary>, GOV.UK's error summary: it takes the focus before any refused
+// field.
 describe('data-error-summary on install', () => {
     it('focuses the summary before the first refused field, without centring', async () => {
         await install(`
@@ -526,5 +527,117 @@ describe('data-error-summary links', () => {
         expect(clickLinkTo('url', {ctrlKey: true})).toBe(true);
         expect(clickLinkTo('title')).toBe(true);
         expect(focus).not.toHaveBeenCalled();
+    });
+});
+
+// A control a widget hides (a rich-text or code editor's textarea, a Tom Select's select) names the visible element
+// that takes the focus for it.
+describe('data-focus-proxy', () => {
+    it('focuses and centres the proxy of a hidden refused field on install', async () => {
+        await install(`
+            <form data-focus-invalid>
+                <textarea name="body" aria-invalid="true" data-focus-proxy="body-editor" style="display: none"></textarea>
+                <div id="body-editor" contenteditable="true"></div>
+                <input name="title" aria-invalid="true">
+            </form>`);
+
+        expect(document.activeElement?.id).toBe('body-editor');
+        expect(focus).toHaveBeenCalledWith({preventScroll: true});
+        expect(scrollIntoView.mock.contexts).toEqual([document.getElementById('body-editor')]);
+        expect(scrollIntoView).toHaveBeenCalledWith({block: 'center'});
+    });
+
+    // Tom Select hides its select visually only: it still has a box and takes the focus, which no one would see.
+    it('focuses the proxy before a refused field the widget hides from sight only', async () => {
+        await install(`
+            <form data-focus-invalid>
+                <select name="tags" aria-invalid="true" data-focus-proxy="tags-ts-control"><option>a</option></select>
+                <input id="tags-ts-control" name="tags-control">
+            </form>`);
+
+        expect(focusedAndCentred()).toEqual([['tags-control'], ['tags-control']]);
+        expect(focusedName()).toBe('tags-control');
+    });
+
+    it('falls back to the field itself when its proxy is missing, hidden or takes no focus', async () => {
+        await install(`
+            <form data-focus-invalid>
+                <textarea name="body" aria-invalid="true" data-focus-proxy="gone" style="display: none"></textarea>
+                <textarea name="notes" aria-invalid="true" data-focus-proxy="notes-editor" style="display: none"></textarea>
+                <input id="notes-editor" name="notes-editor" style="display: none">
+                <select name="tags" aria-invalid="true" data-focus-proxy="tags-ts-control"><option>a</option></select>
+                <input id="tags-ts-control" name="tags-control" disabled>
+            </form>`);
+
+        expect(focusedAndCentred()).toEqual([['tags-control', 'tags'], ['tags']]);
+        expect(focusedName()).toBe('tags');
+    });
+
+    // A dialog's own autofocus owns a refused field inside it, whatever its proxy: the proxy is never tried.
+    it('skips a refused field inside a dialog without trying its proxy', async () => {
+        await install(`
+            <div data-focus-invalid>
+                <dialog><select name="tags" aria-invalid="true" data-focus-proxy="tags-ts-control"></select></dialog>
+                <input id="tags-ts-control" name="tags-control">
+                <input name="url" aria-invalid="true">
+            </div>`);
+
+        expect(focusedAndCentred()).toEqual([['url'], ['url']]);
+        expect(focusedName()).toBe('url');
+    });
+
+    it('focuses and centres the proxy of a summary link\'s hidden target, without the jump', async () => {
+        await install(`
+            <main data-focus-invalid>
+                ${summaryTo('body')}
+                <textarea id="body" name="body" aria-invalid="true" data-focus-proxy="body-editor" style="display: none"></textarea>
+                <input id="body-editor" name="body-editor">
+            </main>`);
+        focus.mockClear();
+
+        expect(clickLinkTo('body')).toBe(false);
+        expect(focusedAndCentred()).toEqual([['body-editor'], ['body-editor']]);
+        expect(focusedName()).toBe('body-editor');
+    });
+
+    it('focuses the proxy of a summary link\'s target the widget hides from sight only', async () => {
+        await install(`
+            <main data-focus-invalid>
+                ${summaryTo('tags')}
+                <select id="tags" name="tags" aria-invalid="true" data-focus-proxy="tags-ts-control"><option>a</option></select>
+                <input id="tags-ts-control" name="tags-control">
+            </main>`);
+        focus.mockClear();
+
+        expect(clickLinkTo('tags')).toBe(false);
+        expect(focusedAndCentred()).toEqual([['tags-control'], ['tags-control']]);
+    });
+
+    // happy-dom focuses a display: none field, which a browser refuses: a disabled one stands for a target taking none.
+    it('leaves the browser\'s jump to a target taking no focus whose proxy is missing or hidden', async () => {
+        await install(`
+            <main data-focus-invalid>
+                ${summaryTo('body', 'notes')}
+                <textarea id="body" name="body" aria-invalid="true" data-focus-proxy="gone" disabled></textarea>
+                <textarea id="notes" name="notes" aria-invalid="true" data-focus-proxy="notes-editor" disabled></textarea>
+                <input id="notes-editor" name="notes-editor" style="visibility: hidden">
+            </main>`);
+
+        expect(clickLinkTo('body')).toBe(true);
+        expect(clickLinkTo('notes')).toBe(true);
+        expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it('focuses a summary link\'s target itself when its proxy takes no focus', async () => {
+        await install(`
+            <main data-focus-invalid>
+                ${summaryTo('tags')}
+                <select id="tags" name="tags" aria-invalid="true" data-focus-proxy="tags-ts-control"><option>a</option></select>
+                <input id="tags-ts-control" name="tags-control" disabled>
+            </main>`);
+        focus.mockClear();
+
+        expect(clickLinkTo('tags')).toBe(false);
+        expect(focusedAndCentred()).toEqual([['tags-control', 'tags'], ['tags']]);
     });
 });
