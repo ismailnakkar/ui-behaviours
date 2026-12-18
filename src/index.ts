@@ -21,7 +21,7 @@ export {startCountdown} from './countdown.js';
 export {post} from './post.js';
 export {showToast} from './toast.js';
 export {toast} from './toast-template.js';
-export type {ToastTone} from './toast-template.js';
+export type {ToastTone} from './toast.js';
 
 /**
  * Listens on the document for every behaviour, installs the send hold (which boots the page's holds: the guard and the

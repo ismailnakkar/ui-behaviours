@@ -3,10 +3,7 @@
  * <template data-toast-template="tone"> per tone, the app's icon and close button in it; toast() clones the tone's.
  */
 import {REGION} from './toast-region.js';
-import {MESSAGE, removeOnceHidden, showToast} from './toast.js';
-
-/** A toast's tone: its accent, its message's live role, and whether it hides by itself. */
-export type ToastTone = 'info' | 'success' | 'warning' | 'danger';
+import {MESSAGE, removeOnceHidden, showToast, type ToastTone} from './toast.js';
 
 /**
  * Shows a toast of a script's words: clones the tone's template in the region, writes the message as text, adds it to

@@ -11,8 +11,16 @@ export const TOAST = '[data-toast]';
 /** The toast's message, its own live region: polite, or an alert for a danger. */
 export const MESSAGE = ':scope > [role="status"], :scope > [role="alert"]';
 
-/** The tones that hide by themselves; any other stays until closed. */
-const TIMED_TONES: ReadonlySet<string> = new Set(['success', 'info']);
+/** A toast's tone: its accent, its message's live role, and whether it hides by itself. */
+export type ToastTone = 'info' | 'success' | 'warning' | 'danger';
+
+/** Whether a toast of each tone hides by itself; one of no tone it knows stays until closed. */
+const HIDES_BY_ITSELF: Readonly<Record<ToastTone, boolean>> = {
+    info: true,
+    success: true,
+    warning: false,
+    danger: false,
+};
 
 const SHOWN_FOR_MS = 6000;
 
@@ -193,7 +201,9 @@ class Clock {
     }
 
     #start(): void {
-        if (!TIMED_TONES.has(this.#toast.dataset.tone ?? '')) {
+        const tone = this.#toast.dataset.tone;
+
+        if (!(isToastTone(tone) && HIDES_BY_ITSELF[tone])) {
             return;
         }
 
@@ -225,6 +235,10 @@ class Clock {
             slideOut(this.#toast);
         }, Math.max(this.#left, 0));
     }
+}
+
+function isToastTone(tone: string | undefined): tone is ToastTone {
+    return tone !== undefined && Object.hasOwn(HIDES_BY_ITSELF, tone);
 }
 
 /** Its own width past where it sits, towards the inline end: right, or left on a right-to-left page. */

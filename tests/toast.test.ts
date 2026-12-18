@@ -116,15 +116,18 @@ describe('a toast on the page', () => {
         expect(shown!.hidden).toBe(false);
     });
 
-    it('never hides a toast of no tone it knows', () => {
-        document.body.innerHTML = '<div data-toast><p role="status">Saved.</p></div>';
-        const shown = document.querySelector<HTMLElement>('[data-toast]')!;
+    it.each(['', ' data-tone="notice"', ' data-tone="toString"', ' data-tone="Success"'])(
+        'never hides a toast of no tone it knows (%s)',
+        (tone) => {
+            document.body.innerHTML = `<div data-toast${tone}><p role="status">Saved.</p></div>`;
+            const shown = document.querySelector<HTMLElement>('[data-toast]')!;
 
-        installToasts();
-        vi.advanceTimersByTime(60 * 1000);
+            installToasts();
+            vi.advanceTimersByTime(60 * 1000);
 
-        expect(shown.hidden).toBe(false);
-    });
+            expect(shown.hidden).toBe(false);
+        },
+    );
 
     it('pauses while the pointer is on it, and runs out its time left once it leaves', () => {
         const [saved] = page(toast('success', 'Saved.'));
