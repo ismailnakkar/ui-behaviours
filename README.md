@@ -24,8 +24,8 @@ states the package sets, and every word comes from the app's markup (a countdown
 npm i @ismailnakkar/ui-behaviours
 ```
 
-The behaviours have no dependencies. The [range picker](#range-picker) needs Cally 0.9.2 or a later 0.9 release, or 0.10.1
-or a later 0.10 release, an optional peer dependency (`npm i cally`). Type declarations are included.
+The behaviours have no dependencies. The [range picker](#range-picker) needs Cally, an optional peer dependency whose
+range npm checks (`npm i cally`). Type declarations are included.
 
 ## Usage
 
