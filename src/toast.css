@@ -1,0 +1,164 @@
+/*
+ * Toasts (README, "Toasts"): the [data-toasts] region, fixed at the top inline end under --toast-top (at the bottom
+ * inline end inside a modal dialog), stacking its [data-toast] cards, each an icon, its message and its close button.
+ * Every app value is a custom property, its default in :where(:root). The region, the card and the icon's box sit in
+ * :where(), so any rule of the app's wins; the parts an app's element rules must not reach (the message's margins and
+ * font, the close button's reset, the icons' size) are plain attribute selectors, which outweigh a bare `p`, `button`
+ * or `svg`, and still take every value from a custom property. The slide is the script's, which drops it under reduced
+ * motion.
+ *
+ * Light colours only, as range-picker.css: a dark page sets its own.
+ */
+:where(:root) {
+    --toast-top: 1rem;
+    --toast-inset: 1rem;
+    --toast-width: 24rem;
+    --toast-stretch-below: 640px;
+    --toast-gap: 0.75rem;
+    --toast-z-index: 1000;
+    --toast-background: #fff;
+    --toast-ink: #1c2130;
+    --toast-border: 1px solid #e6e8ef;
+    --toast-radius: 0.75rem;
+    --toast-shadow: 0 0.5rem 1.5rem rgb(20 24 40 / 0.12);
+    --toast-padding: 0.75rem;
+    --toast-font-size: 0.875rem;
+    --toast-line-height: 1.5;
+    --toast-font-weight: 400;
+    --toast-icon-size: 2rem;
+    --toast-close-size: 2rem;
+    --toast-close-icon-size: 1rem;
+    --toast-close-radius: 50%;
+    --toast-close-background: transparent;
+    --toast-close-hover-background: color-mix(in srgb, currentColor 10%, transparent);
+    --toast-close-ink: currentColor;
+    --tone-info-color: #1d4ed8;
+    --tone-success-color: #15803d;
+    --tone-warning-color: #b45309;
+    --tone-danger-color: #b91c1c;
+}
+
+/*
+ * Never in the way: only its toasts take the pointer, and the page beside them stays clickable. Below
+ * --toast-stretch-below, a length the root's font size leaves alone, it spans the window but for an inset each side: the
+ * huge product picks the full width under the breakpoint and drops out of max() above it. Inside a modal dialog it is
+ * a popover, whose own inset, margin, padding, border, ground and overflow are undone here.
+ */
+:where([data-toasts]) {
+    position: fixed;
+    inset: auto;
+    inset-block-start: var(--toast-top);
+    inset-inline-end: var(--toast-inset);
+    z-index: var(--toast-z-index);
+    display: flex;
+    flex-direction: column;
+    gap: var(--toast-gap);
+    box-sizing: border-box;
+    inline-size: min(100% - 2 * var(--toast-inset), max(var(--toast-width), (var(--toast-stretch-below) - 100vi) * 1000));
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: none;
+    pointer-events: none;
+}
+
+/* In a modal dialog, at the bottom inline end: clear of the dialog's title and close button, which sit at its top. */
+:where(dialog > [data-toasts]) {
+    inset-block-start: auto;
+    inset-block-end: var(--toast-inset);
+}
+
+/* Not on a hidden one: the attribute's own display: none is the browser's, which any author rule beats. */
+:where([data-toast]:not([hidden])) {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+:where([data-toast]) {
+    box-sizing: border-box;
+    padding: var(--toast-padding);
+    border: var(--toast-border);
+    border-radius: var(--toast-radius);
+    background: var(--toast-background);
+    box-shadow: var(--toast-shadow);
+    color: var(--toast-ink);
+    font-size: var(--toast-font-size);
+    font-weight: var(--toast-font-weight);
+    line-height: var(--toast-line-height);
+    pointer-events: auto;
+}
+
+:where([data-toast][data-tone="info"]) {
+    --tone-color: var(--tone-info-color);
+}
+
+:where([data-toast][data-tone="success"]) {
+    --tone-color: var(--tone-success-color);
+}
+
+:where([data-toast][data-tone="warning"]) {
+    --tone-color: var(--tone-warning-color);
+}
+
+:where([data-toast][data-tone="danger"]) {
+    --tone-color: var(--tone-danger-color);
+}
+
+/* The app's icon, in the tone's colour on a tint of it. */
+:where([data-toast-icon]) {
+    display: grid;
+    flex: none;
+    place-items: center;
+    inline-size: var(--toast-icon-size);
+    block-size: var(--toast-icon-size);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--tone-color, currentColor) 15%, transparent);
+    color: var(--tone-color, currentColor);
+}
+
+[data-toast-icon] > svg {
+    inline-size: 60%;
+    block-size: 60%;
+}
+
+/* The toast's own line, never an app's paragraph: no margin, the toast's font. A long word (a URL) wraps rather than
+   pushing the close button out. */
+[data-toast] > [role="status"],
+[data-toast] > [role="alert"] {
+    flex: 1;
+    min-inline-size: 0;
+    margin: 0;
+    color: inherit;
+    font: inherit;
+    overflow-wrap: anywhere;
+}
+
+/* --toast-close-size is 2rem by default: a target big enough to hit (WCAG 2.5.8 asks 24px). */
+[data-toast] > [data-dismiss] {
+    display: grid;
+    flex: none;
+    place-items: center;
+    box-sizing: border-box;
+    inline-size: var(--toast-close-size);
+    block-size: var(--toast-close-size);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--toast-close-radius);
+    background: var(--toast-close-background);
+    box-shadow: none;
+    color: var(--toast-close-ink);
+    font: inherit;
+    cursor: pointer;
+}
+
+[data-toast] > [data-dismiss]:hover {
+    background: var(--toast-close-hover-background);
+}
+
+[data-toast] > [data-dismiss] > svg {
+    inline-size: var(--toast-close-icon-size);
+    block-size: var(--toast-close-icon-size);
+}

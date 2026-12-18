@@ -1301,6 +1301,18 @@ describe('data-dismiss', () => {
         expect(document.activeElement).toBe(main);
     });
 
+    it('hands the focus to the banner\'s dialog, not to main, which an open modal leaves inert', () => {
+        reducedMotion(true);
+        document.body.innerHTML = `<main tabindex="-1"><dialog open>${banner('Link saved.')}</dialog></main>`;
+        const open = document.querySelector('dialog')!;
+        document.querySelector<HTMLElement>('[data-dismiss]')!.focus();
+
+        click(document.querySelector('[data-dismiss]')!);
+
+        expect(open.getAttribute('tabindex')).toBe('-1');
+        expect(document.activeElement).toBe(open);
+    });
+
     // A browser drops focus from a hidden element to <body>; happy-dom leaves it on the button.
     it('moves focus nowhere on a page without a main', () => {
         reducedMotion(true);

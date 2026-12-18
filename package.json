@@ -1,7 +1,7 @@
 {
     "name": "@ismailnakkar/ui-behaviours",
-    "version": "5.5.1",
-    "description": "Page behaviours from plain HTML attributes (copy with a spoken result, confirm, submit once or on a change, buttons that wait for scripts or count a wait down, native dialogs, steps, focus the error summary, else the first refused field, else the page's error message, show by a radio, checkbox or select, check all, autoselect, dismiss a banner, light-dismiss a details menu), a Laravel-ready post(), a date range picker over Cally with an optional stylesheet, an optional scrollbar stylesheet, an optional busy spinner stylesheet, an optional disabled look stylesheet and an optional status region stylesheet.",
+    "version": "5.6.0",
+    "description": "Page behaviours from plain HTML attributes (copy with a spoken result, confirm, submit once or on a change, buttons that wait for scripts or count a wait down, native dialogs, steps, focus the error summary, else the first refused field, else the page's error message, show by a radio, checkbox or select, check all, autoselect, dismiss a banner, light-dismiss a details menu, show a toast that hides by itself), a Laravel-ready post(), a date range picker over Cally with an optional stylesheet, an optional scrollbar stylesheet, an optional busy spinner stylesheet, an optional disabled look stylesheet, an optional status region stylesheet, and optional toast and notice stylesheets.",
     "keywords": [
         "clipboard",
         "dialog",
@@ -12,6 +12,8 @@
         "stepper",
         "dropdown",
         "dismiss",
+        "toast",
+        "notice",
         "fetch",
         "laravel",
         "scrollbar"
@@ -66,6 +68,14 @@
         "./status.css": {
             "types": "./dist/status.d.css.ts",
             "default": "./dist/status.css"
+        },
+        "./toast.css": {
+            "types": "./dist/toast.d.css.ts",
+            "default": "./dist/toast.css"
+        },
+        "./notice.css": {
+            "types": "./dist/notice.d.css.ts",
+            "default": "./dist/notice.css"
         }
     },
     "files": [
@@ -77,7 +87,9 @@
         "./dist/scrollbar.css",
         "./dist/spinner.css",
         "./dist/disabled.css",
-        "./dist/status.css"
+        "./dist/status.css",
+        "./dist/toast.css",
+        "./dist/notice.css"
     ],
     "publishConfig": {
         "access": "public"

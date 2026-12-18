@@ -68,3 +68,8 @@ export function moveFocusTo(element: HTMLElement | null | undefined, options?: F
 
     element.focus(options);
 }
+
+/** Whether the element may move: the browser has the Web Animations API and the visitor asks for no reduced motion. */
+export function mayAnimate(element: Element): boolean {
+    return typeof element.animate === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+}

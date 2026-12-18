@@ -4,15 +4,17 @@ Page behaviours from plain HTML attributes: copy to the clipboard and say the re
 submit, send a form once, hold a button until the scripts it waits for are done, count a resend's wait down on its
 button, send a form on a change, open, close and light-dismiss a native `<dialog>`, walk a form's steps one at a time,
 focus the first refused field on load (else the page's error message), show what a radio, a checkbox or a select
-chose, check every row from a header box, select a field's text on a click, dismiss a banner, and close a `<details>`
-menu on an outside click or Escape.
+chose, check every row from a header box, select a field's text on a click, dismiss a banner, show a toast that hides
+by itself, and close a `<details>` menu on an outside click or Escape.
 They listen on the document, so markup added later works too. A `post()` helper sends a page script's request the way
 Laravel expects one.
 
 A date range picker over [Cally](https://wicky.nillia.ms/cally/) has its own entry, so pages without one never load the
 calendar, and an optional stylesheet themed by custom properties. A second optional stylesheet draws
 [scrollbars](#scrollbars) that stay in sight, a third a [busy spinner](#busy-spinner) on waiting buttons, a fourth the
-one [disabled look](#disabled-look) and a fifth hides the [status region](#status-region). Nothing else ships styles, and nothing ships wording: the app styles the
+one [disabled look](#disabled-look), a fifth hides the [status region](#status-region), and two more draw
+[toasts](#toasts) and [notices](#notices), themed by the app's palette. Nothing else ships styles, and nothing ships
+wording or icons: the app styles the
 states the package sets, and every word comes from the app's markup (a countdown's time left from the browser's
 `Intl`, in the page's language).
 
@@ -29,8 +31,8 @@ or a later 0.10 release, an optional peer dependency (`npm i cally`). Type decla
 
 Call `installUiBehaviours()` once from the layout's script, on every page, after the page is parsed (a module or a
 deferred script): it also opens the page's `data-open-on-load` dialogs, shows each stepper at the step it opens at,
-focuses the page's [error summary, else its first refused field](#data-focus-invalid) and measures each scrolling table's sticky head and foot for the
-[scrollbar insets](#scrollbars). A second call does nothing.
+focuses the page's [error summary, else its first refused field](#data-focus-invalid), measures each scrolling table's sticky head and foot for the
+[scrollbar insets](#scrollbars) and shows the page's [toasts](#toasts). A second call does nothing.
 
 ```js
 import {installUiBehaviours} from '@ismailnakkar/ui-behaviours';
@@ -80,7 +82,13 @@ Then mark up the page:
 | [`data-clear-on="name"`](#data-show-ifnamevalue-and-data-clear-onname) | a field in a form | empties it when another radio `name` is picked |
 | [`data-check-all="name"`](#data-check-allname) | a header checkbox | checks every row named `name` |
 | [`data-autoselect`](#data-autoselect) | an input or a textarea | selects its text on focus and on a click |
-| [`data-dismiss`](#data-dismiss) | a button in a banner | fades the banner out and hides it |
+| [`data-dismiss`](#data-dismiss) | a button in a banner | fades the banner out, or slides a toast out, and hides it |
+| [`data-toasts`](#toasts) | the layout's toast region | holds the toasts, at the top inline end with `toast.css`, and moves into each modal dialog while it is the topmost open one, at its bottom inline end there |
+| [`data-toast`](#toasts) | a toast in the region | says its message, slides it in, and hides a success or an info after 6 seconds on screen |
+| [`data-toast-template="tone"`](#toasts) | a `<template>` in the region | the toast [`toast(tone, message)`](#toasts) clones for that tone |
+| [`data-tone="tone"`](#toasts) | a toast or a notice | `info`, `success`, `warning` or `danger`: its accent, and whether its toast hides by itself |
+| [`data-notice`](#notices) | an inline notice | its look, with `notice.css`; no script |
+| [`data-notice-title`](#notices) | a heading or a paragraph in a notice's copy | the notice's title look |
 | [`data-dropdown`](#data-dropdown) | a `<details>` | closes it on a click outside it or Escape |
 
 ### `data-copy="id"`
@@ -486,9 +494,11 @@ released.
 On a button that is a direct child of a banner (a flash message, a toast): a click fades the banner out over 150ms,
 `inert` meanwhile, then sets `hidden` on it. Under reduced motion, or without the Web Animations API, it hides at once.
 The banner stays in the page, so a script may show it again by clearing `hidden` (`banner.hidden = false`); during the
-fade, cancel it first (`banner.getAnimations().forEach((animation) => animation.cancel())`), or it hides. When focus
-was inside the banner it moves to the page's `<main>` first, so a keyboard user keeps their place. A click the page
-cancelled dismisses nothing.
+fade, cancel it first (`banner.getAnimations().forEach((animation) => animation.cancel())`), or it hides. A
+[toast](#toasts)'s button slides it out to the inline end instead, over 200ms, and [`showToast()`](#toasts) shows it
+again. When focus was inside the banner it moves first to the page's `<main>`, or to the `<dialog>` the banner is in
+(an open modal leaves `<main>` inert), so a keyboard user keeps their place. A click the page cancelled dismisses
+nothing.
 
 ```html
 <div role="status" class="flash">
@@ -830,6 +840,11 @@ The package sets attributes and the browser's own states; the app styles them:
   every second. After a press the ring and the words wait a second (`afterPress`), so a quick answer
   never flickers; the ring turns slower under reduced motion; `aria-busy` is not used, as it hides a control's content
   from some screen readers.
+- A [toast](#toasts)'s message is its own live region, polite for a result (`role="status"`), an alert for a danger
+  (`role="alert"`), put back after a beat so it is said even as the page loads. Focus never moves to a toast. Only a
+  success or an info hides by itself, after 6 seconds on screen, paused while the pointer is on it or the focus in it;
+  an error stays until closed. Under reduced motion it does not slide. While a modal dialog is open the region lives in
+  it, so its toasts are said and their close buttons reached there, not left inert behind the backdrop.
 
 ## Scrollbars
 
@@ -986,6 +1001,200 @@ import '@ismailnakkar/ui-behaviours/status.css';
 The selector sits in `:where()`, at no specificity, so an app's rule on the same property wins: drop the import, or
 override it, to show the region. In a layered app, import it into a layer after the framework's base, as the
 [disabled look](#disabled-look) is.
+
+## Toasts
+
+The result of an action (Saved, Couldn't send) shows as a toast: a card in the layout's `data-toasts` region, fixed at
+the top inline end of the window (top right, top left on a right-to-left page), under the header. `installUiBehaviours()`
+says each toast the page printed, slides it in from the inline end and, for a success or an info, slides it out again
+after 6 seconds on screen; a warning or a danger stays until its close button closes it. A lasting state or requirement
+is a [notice](#notices), not a toast, and a refused form's errors stay in its error summary and fields.
+
+```html
+<div data-toasts>
+    <div data-toast data-tone="success">
+        <span data-toast-icon aria-hidden="true"><svg>…</svg></span>
+        <p role="status">Link saved.</p>
+        <button type="button" data-dismiss aria-label="Close"><svg>…</svg></button>
+    </div>
+</div>
+```
+
+- `data-tone` is `info`, `success`, `warning` or `danger`. Only a success or an info hides by itself; a toast of any
+  other tone, or of none, stays until closed.
+- The message is the toast's own live region, a direct child: `role="status"` (polite) for every tone but a danger,
+  whose message is `role="alert"`. A screen reader says no live region's content that is there as the page loads, so
+  the script takes the message's content out and puts it back 250ms later, when the toast comes in and its 6 seconds
+  start.
+- The 6 seconds stop while the pointer is on the toast or the focus is in it, and the time left runs on once both are
+  gone.
+- The close button is a [`data-dismiss`](#data-dismiss) button, a direct child, which slides the toast out. Its name
+  (`aria-label`) and its icon are the app's.
+- The icon is the app's too, in a `data-toast-icon` box hidden from screen readers: leave the box out for a toast with
+  none.
+- A toast is hidden at the end, never removed. One printed `hidden` waits for a script: `showToast(toast)` shows it, or
+  one a script added, says it and times it, as on install; called again, it shows the toast again, its 6 seconds from
+  the start. A toast added later is not shown without it.
+- Under reduced motion it neither slides in nor out: it appears and goes. Focus never moves to a toast.
+- Print the region once, in the layout, right after the header, so the close buttons come early in the Tab order. It
+  takes no pointer itself: the page beside its toasts stays clickable.
+- An open modal `<dialog>` leaves the rest of the page under its backdrop and inert, the region too. So while one is
+  open, on load or later, the region moves into the topmost, as its last child, shown as a manual popover so it sits in
+  the top layer over the dialog, whatever transform or overflow the dialog has; its toasts stay said, timed and
+  closable. There `toast.css` docks it at the window's bottom inline end, `--toast-inset` from the bottom, clear of the
+  dialog's title and close button; its toasts still slide in from the inline end. It moves back to its place, and to
+  the top, once the last modal closes, or is taken off the page.
+
+```js
+import {showToast} from '@ismailnakkar/ui-behaviours';
+
+showToast(document.querySelector('#link-copied'));
+```
+
+A script that has only words (an upload's result, a bulk action's count) shows a toast with `toast(tone, message)`. It
+clones the region's `<template data-toast-template="tone">` for that tone, writes the message as text (never as HTML),
+adds the toast to the region, under any already there, and shows it as `showToast()` does. It returns the toast, which
+is removed once it hides; it throws when the region has no template for the tone. Print a template per tone the
+scripts use, each a toast with an empty message, the app's icon and close button in it:
+
+```html
+<div data-toasts>
+    <template data-toast-template="success">
+        <div data-toast data-tone="success">
+            <span data-toast-icon aria-hidden="true"><svg>…</svg></span>
+            <p role="status"></p>
+            <button type="button" data-dismiss aria-label="Close"><svg>…</svg></button>
+        </div>
+    </template>
+</div>
+```
+
+```js
+import {toast} from '@ismailnakkar/ui-behaviours';
+
+toast('success', 'Uploaded 3 files.');
+```
+
+The toast stylesheet places the region and draws its toasts, stacked: at `--toast-width` on a wide screen, and across
+the window but for `--toast-inset` on each side below `--toast-stretch-below`, a length in `px` that the root's font
+size leaves alone (a phone layout that shrinks the root to 12px keeps it). In a modal dialog it sits `--toast-inset`
+from the window's bottom in place of `--toast-top` from its top, at the same width. Import it once, from the page's
+script or the app's CSS, and set the app's palette:
+
+```js
+import '@ismailnakkar/ui-behaviours/toast.css';
+```
+
+```css
+@import '@ismailnakkar/ui-behaviours/toast.css' layer(components);
+
+:root {
+    --toast-top: 60px;
+    --tone-success-color: #0f7b4a;
+}
+```
+
+Custom properties theme it, on `:root`, or on a part of the app (an admin area's root, for a tighter look):
+
+| Property | Default | Is |
+|---|---|---|
+| `--toast-top` | `1rem` | the region's distance from the window's top: the header's height and a gap; unused in a modal dialog |
+| `--toast-inset` | `1rem` | its distance from the inline end, from the inline start below `--toast-stretch-below`, and from the window's bottom in a modal dialog |
+| `--toast-width` | `24rem` | its width, never more than the window but for both insets |
+| `--toast-stretch-below` | `640px` | the window width under which the region spans it but for both insets; a length (`0px` turns it off) |
+| `--toast-gap` | `0.75rem` | the room between two stacked toasts |
+| `--toast-z-index` | `1000` | its layer over the page |
+| `--toast-background` | `#fff` | a toast's ground |
+| `--toast-ink` | `#1c2130` | its text colour |
+| `--toast-border` | `1px solid #e6e8ef` | its border |
+| `--toast-radius` | `0.75rem` | its corners |
+| `--toast-shadow` | `0 0.5rem 1.5rem rgb(20 24 40 / 0.12)` | its shadow |
+| `--toast-padding` | `0.75rem` | the room inside it |
+| `--toast-font-size` | `0.875rem` | its message's size |
+| `--toast-line-height` | `1.5` | its message's line height |
+| `--toast-font-weight` | `400` | its message's weight |
+| `--toast-icon-size` | `2rem` | the icon's round box, the icon 60% of it |
+| `--toast-close-size` | `2rem` | the close button's square, a target big enough to hit (WCAG 2.5.8 asks 24px) |
+| `--toast-close-icon-size` | `1rem` | the close button's `<svg>` |
+| `--toast-close-radius` | `50%` | the close button's corners |
+| `--toast-close-background` | `transparent` | the close button's ground |
+| `--toast-close-hover-background` | a 10% tint of its ink | its ground under the pointer |
+| `--toast-close-ink` | `currentColor` (the toast's ink) | its icon's colour |
+| `--tone-info-color` | `#1d4ed8` | an info's accent: its icon, on a 15% tint of it |
+| `--tone-success-color` | `#15803d` | a success's accent |
+| `--tone-warning-color` | `#b45309` | a warning's accent |
+| `--tone-danger-color` | `#b91c1c` | a danger's accent |
+| `--tone-color` | the tone's accent | set on each toast from its `data-tone`, for a rule of the app's to read: `[data-toast] > [role] { color: var(--tone-color); }` writes the message in it |
+
+The four `--tone-*-color` are the [notices](#notices)' too, so the app sets its palette once. The region, the card and
+the icon's box sit in `:where()`, at no specificity, so an app's rule on the same property wins. The parts an app's
+element rules must not reach use plain attribute selectors, which outweigh a bare `p`, `button` or `svg` (Bootstrap's
+paragraph margin, a global button fill): the message's margin and font, the close button's reset (its size, padding,
+border, corners, ground and ink) and both icons' size. Every value they set comes from a custom property above, so the
+app sets tokens, never a rule of its own against them. In a layered app, import it into a layer after the framework's
+base, as the [disabled look](#disabled-look) is. A toast's `display: flex` holds only while it is not `hidden`; a
+`display` of the app's own on a toast beats `hidden` (see [Styling](#styling)). Light colours only: a dark page sets its
+own. The slide is the script's; the stylesheet moves nothing.
+
+## Notices
+
+A lasting state or requirement (verify your email, withdrawals on hold, an address mail cannot reach) is a notice
+beside what it concerns, its fix a button or a link inside it. The notice stylesheet draws one: the tone's rail on the
+inline start and its icon, the copy, and an action at the inline end that wraps under the copy where the two do not fit
+(on a phone). No script: a notice shows with the page and says nothing of its own.
+
+```html
+<div data-notice data-tone="warning">
+    <span data-notice-icon aria-hidden="true"><svg>…</svg></span>
+    <div data-notice-body>
+        <div data-notice-copy>
+            <h3 data-notice-title>Verify your email</h3>
+            <p>Verify your email address to request a withdrawal.</p>
+        </div>
+        <div data-notice-action><a href="/email/verify">Send the link again</a></div>
+    </div>
+</div>
+```
+
+- `data-tone` is `info`, `success`, `warning` or `danger`, as a toast's.
+- The icon is the app's, hidden from screen readers: the copy says it all. Leave the icon box out for a notice with no
+  icon, and the action box for one with nothing to do.
+- The copy holds the app's markup; its first and last child lose their outer margins, whatever the app's own `p` rule
+  gives them. A title is the copy's first child, marked `data-notice-title`, in the heading level the page needs (or a
+  `<p>`): it takes the copy's ink and line height, bolder, with a small gap under it, whatever the app's heading rules
+  say.
+- The action shrinks with the notice: on a phone it wraps under the copy, and its buttons wrap inside it rather than
+  past the notice's edge.
+- A notice is no live region. One a script reveals, which is to be said, takes a `role="status"` of the app's
+  (`role="alert"` for a danger).
+
+```js
+import '@ismailnakkar/ui-behaviours/notice.css';
+```
+
+| Property | Default | Is |
+|---|---|---|
+| `--notice-ink` | `#1c2130` | its text colour |
+| `--notice-border-color` | `#e6e8ef` | every tone's border, but for the rail, unless the tone sets its own |
+| `--notice-rail-width` | `0.25rem` | the rail on its inline start, in the tone's accent (`0` for none) |
+| `--notice-radius` | `0.5rem` | its corners |
+| `--notice-padding` | `0.875rem 1rem` | the room inside it |
+| `--notice-gap` | `0.75rem` | the room between the icon, the copy and the action |
+| `--notice-shadow` | `none` | its shadow, for a card look |
+| `--notice-font-size` | `1rem` | its text's size |
+| `--notice-line-height` | `1.5` | its text's line height |
+| `--notice-icon-size` | `1.25rem` | the icon's size, in the tone's accent, centred on the copy's first line |
+| `--notice-title-font-size` | `1em` | the title's size, the copy's by default |
+| `--notice-title-font-weight` | `600` | the title's weight |
+| `--notice-title-gap` | `0.25rem` | the room under the title |
+| `--tone-info-color`, `--tone-success-color`, `--tone-warning-color`, `--tone-danger-color` | as [toasts](#toasts)' | each tone's accent |
+| `--tone-info-background`, `--tone-success-background`, `--tone-warning-background`, `--tone-danger-background` | a 6% tint of the tone's accent on white | each tone's ground (`#fff` on all four for a card look) |
+| `--tone-info-border`, `--tone-success-border`, `--tone-warning-border`, `--tone-danger-border` | `--notice-border-color` | each tone's border colour, but for the rail |
+| `--tone-color`, `--tone-background`, `--tone-border` | the tone's own | set on each notice from its `data-tone`, for a rule of the app's to read |
+
+As in `toast.css`, the notice and its boxes sit in `:where()`, and the parts an app's element rules must not reach use
+plain attribute selectors: the copy's outer margins, the title and the icon's size, each set from a token above. A
+notice's `display: flex` holds only while it is not `hidden`.
 
 ## Range picker
 
@@ -1180,10 +1389,12 @@ stylesheet does.
 
 | Import | Does |
 |---|---|
-| `installUiBehaviours()` | listens on the document for every behaviour above, opens the `data-open-on-load` dialogs, starts each [countdown](#counting-down-a-wait), shows each stepper at the step it opens at, focuses the page's [error summary](#data-focus-invalid), else its first refused field, else its `data-focus-invalid-fallback` message, moves the focus to the control a summary's link names, and keeps each scrolling table's [scrollbar insets](#scrollbars); later calls do nothing |
+| `installUiBehaviours()` | listens on the document for every behaviour above, opens the `data-open-on-load` dialogs, starts each [countdown](#counting-down-a-wait), shows each stepper at the step it opens at, focuses the page's [error summary](#data-focus-invalid), else its first refused field, else its `data-focus-invalid-fallback` message, moves the focus to the control a summary's link names, keeps each scrolling table's [scrollbar insets](#scrollbars), and shows the page's [toasts](#toasts), their region moved into each modal dialog while it is the topmost open one; later calls do nothing |
 | `installSendHold()`, from `@ismailnakkar/ui-behaviours/send` | the [send hold](#sending-a-form) alone, with the page's hold boot (the guard, the [declared waits](#waiting-for-a-script)), for a page that runs no `installUiBehaviours()`; the entry installs nothing until called, and later calls do nothing |
 | `hold(button, reason, {busy, label, waitingLabel, afterPress})`, `release(button, reason)`, `onceOpen(button, then)`, `claim(name)`, `declared(name, within)`, `say(words)`, from `@ismailnakkar/ui-behaviours/hold` | [hold a button](#holding-a-button) while something it waits for is pending and act once it really opens, [claim or find](#waiting-for-a-script) the buttons declared to wait for a script, and say a waiter's words in the status region; the entry installs nothing |
 | `startCountdown(button, seconds)` | [counts](#counting-down-a-wait) `seconds` down on a button in its `data-countdown-words`, held for `cooldown` and claimed, and opens it at zero with a `ui-behaviours:countdown-end` event; returns nothing |
+| `showToast(toast)` | [shows](#toasts) a toast printed `hidden` or added by a script: says its message, slides it in and hides a success or an info after 6 seconds on screen; returns nothing |
+| `toast(tone, message)` | [shows](#toasts) a toast of a script's words, cloned from the region's `data-toast-template` for `tone` (`'info'`, `'success'`, `'warning'` or `'danger'`, the `ToastTone` type), its message as text; returns the toast, removed once it hides; throws when the region has no template for the tone |
 | `post(url, body)` | `fetch()`es a `FormData` or `URLSearchParams` body to `url` as a POST that Laravel answers as an AJAX request; resolves to the `Response` |
 | `installRangePicker()`, from `@ismailnakkar/ui-behaviours/range-picker` | listens on the document for range pickers and writes those already on the page; later calls do nothing |
 | `@ismailnakkar/ui-behaviours/range-picker.css` | the range picker's [stylesheet](#styling-the-picker) |
@@ -1191,6 +1402,8 @@ stylesheet does.
 | `@ismailnakkar/ui-behaviours/spinner.css` | the [busy spinner](#busy-spinner)'s ring on `data-busy-by` |
 | `@ismailnakkar/ui-behaviours/disabled.css` | the one [disabled look](#disabled-look) on a shut button |
 | `@ismailnakkar/ui-behaviours/status.css` | hides the [status region](#status-region) from sight, never from screen readers |
+| `@ismailnakkar/ui-behaviours/toast.css` | places the [toast](#toasts) region and draws its toasts |
+| `@ismailnakkar/ui-behaviours/notice.css` | draws the [notices](#notices) |
 
 `post()` serves a page script that sends a form itself. It sends `X-Requested-With: XMLHttpRequest` (so
 `$request->ajax()` holds), `Accept: application/json` (so a refusal comes back as JSON: a 422 with the field errors, not
@@ -1243,6 +1456,15 @@ A dismissed banner hides once its 150ms fade ends: wait for it (`vi.waitFor`), o
 `(prefers-reduced-motion: reduce)` so it hides at once. A test of a script that calls `post()` stubs `fetch`
 (`vi.stubGlobal('fetch', …)`).
 
+A [toast](#toasts) on the page is said 250ms after install, or after `showToast()`, its message empty till then, and a
+success or an info hides 6 seconds later: with fake timers, `vi.advanceTimersByTime(250)` before checking its message,
+then `(6000)` for it to hide. It hides at once under reduced motion (stub `matchMedia` as above), else once its 200ms
+slide ends, `inert` meanwhile. Dispatch `pointerenter` and `pointerleave` on it, or move the focus in and out, to pause
+and resume it. A toast built by `toast()` is removed as it hides: check `isConnected`. The region follows modal dialogs
+through a `MutationObserver`, after the call that opened or closed one (`await vi.advanceTimersByTimeAsync(0)`).
+happy-dom matches no `:modal` and has no popovers, so there the region stays in its place unless the test makes a
+dialog match `:modal`.
+
 A test that opens a dialog by its [`data-show-modal`](#data-show-modalid) button and then sends a form in it waits half
 a second between the two, in a browser test as well, or moves the clock (`vi.useFakeTimers()` before it opens the
 dialog, then `vi.advanceTimersByTime(500)`).
@@ -1284,12 +1506,24 @@ Run this package's suite with `npm test`: oxlint, the type check, then Vitest. T
 
 ### From 5.5
 
+- [Toasts](#toasts), new and opt-in: `data-toast` cards in a `data-toasts` region, said and slid in on install, a
+  success or an info hidden after 6 seconds on screen (paused on hover and focus), with `showToast()` for a toast a
+  script shows, `toast(tone, message)` for one of a script's words cloned from the region's `data-toast-template`, and
+  `toast.css` to place and draw them, across a phone's width below `--toast-stretch-below`. While a modal dialog is
+  open the region lives in it, over it in the top layer, at the window's bottom inline end, clear of the dialog's title
+  and close button. A `data-dismiss` button in a toast slides it out; every other
+  banner still fades. Nothing changes on a page without one.
+- [Notices](#notices), new: `notice.css` draws a `data-notice`, a `data-notice-title` in its copy, and per-tone
+  grounds and borders (`--tone-*-background`, `--tone-*-border`). No script.
+- Both stylesheets theme every part by custom properties, so an app sets tokens and writes no rule against them: the
+  toast's message and close button and the notice's copy margins and title outweigh an app's bare `p`, `h3`, `button`
+  or `svg` rule.
 - A fix: a [`data-focus-proxy`](#data-focus-invalid) element that is transparent itself (`opacity: 0`) takes the focus,
   on install and from a summary's link, where 5.5.0 skipped it: a Tom Select with its one choice made keeps its typing
   input so until it has the focus. A proxy that is hidden, inside a transparent element, disabled or `inert` is still
   skipped, as is a transparent refused field with no proxy. Nothing to change in markup; drop a style that kept the
   proxy opaque for this, such as `.input-hidden .ts-control > input { opacity: 1; }`.
-- Require `^5.5.1` to rely on it.
+- Require `^5.6.0` to rely on the toasts and notices, `^5.5.1` for the fix.
 
 ### From 5.4
 

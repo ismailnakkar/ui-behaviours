@@ -15,9 +15,13 @@ import {installSendHold} from './send.js';
 import {showOnChange} from './show-if.js';
 import {installSteps} from './steps.js';
 import {submitOnChange} from './submit-on-change.js';
+import {installToasts} from './toast.js';
 
 export {startCountdown} from './countdown.js';
 export {post} from './post.js';
+export {showToast} from './toast.js';
+export {toast} from './toast-template.js';
+export type {ToastTone} from './toast-template.js';
 
 /**
  * Listens on the document for every behaviour, installs the send hold (which boots the page's holds: the guard and the
@@ -27,7 +31,9 @@ export {post} from './post.js';
  * focuses and centres the first `aria-invalid="true"` field under it outside any dialog, not hidden and taking the focus
  * (a refused radio group's checked, else first enabled, radio takes it), else focuses the page's
  * data-focus-invalid-fallback message, moves the focus to the control a summary's link names, and keeps each scrolling
- * table's scrollbar insets, measured from its sticky head and foot. Later calls do nothing.
+ * table's scrollbar insets, measured from its sticky head and foot, and shows the page's toasts: each message said,
+ * a success or an info hidden after 6 seconds on screen, the region moved into each modal dialog while it is the
+ * topmost open one. Later calls do nothing.
  */
 export const installUiBehaviours: () => void = once(() => {
     installOpeningPress();
@@ -61,4 +67,5 @@ export const installUiBehaviours: () => void = once(() => {
     // After the dialogs open: a modal keeps the focus its own autofocus gave.
     focusInvalidOnLoad();
     installScrollbarInsets();
+    installToasts();
 });

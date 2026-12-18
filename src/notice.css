@@ -1,0 +1,133 @@
+/*
+ * Notices (README, "Notices"): a lasting state or requirement printed beside what it concerns, a [data-notice] with
+ * the tone's rail and icon, its copy (a [data-notice-title] first, if it has one), and an action that wraps under the
+ * copy on a narrow screen. Every app value is a custom property; the defaults sit in :where(:root), or beside a read
+ * that needs the tone. The notice and its boxes sit in :where(), so any rule of the app's wins; the parts an app's
+ * element rules must not reach (the copy's outer margins, the title's look, the icon's size) are plain attribute
+ * selectors, which outweigh a bare `p`, `h3` or `svg`, and still take every value from a custom property.
+ *
+ * Light colours only, as range-picker.css: a dark page sets its own.
+ */
+:where(:root) {
+    --notice-ink: #1c2130;
+    --notice-border-color: #e6e8ef;
+    --notice-rail-width: 0.25rem;
+    --notice-radius: 0.5rem;
+    --notice-padding: 0.875rem 1rem;
+    --notice-gap: 0.75rem;
+    --notice-shadow: none;
+    --notice-font-size: 1rem;
+    --notice-line-height: 1.5;
+    --notice-icon-size: 1.25rem;
+    --notice-title-font-size: 1em;
+    --notice-title-font-weight: 600;
+    --notice-title-gap: 0.25rem;
+    --tone-info-color: #1d4ed8;
+    --tone-success-color: #15803d;
+    --tone-warning-color: #b45309;
+    --tone-danger-color: #b91c1c;
+}
+
+:where([data-notice]:not([hidden])) {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--notice-gap);
+}
+
+:where([data-notice]) {
+    box-sizing: border-box;
+    padding: var(--notice-padding);
+    border: 1px solid var(--tone-border, var(--notice-border-color));
+    border-inline-start: var(--notice-rail-width) solid var(--tone-color, currentColor);
+    border-radius: var(--notice-radius);
+    background: var(--tone-background, #fff);
+    box-shadow: var(--notice-shadow);
+    color: var(--notice-ink);
+    font-size: var(--notice-font-size);
+    line-height: var(--notice-line-height);
+}
+
+/* Each tone's ground a faint tint of its accent and its border the notices' one, unless the app sets the tone's own. */
+:where([data-notice][data-tone="info"]) {
+    --tone-color: var(--tone-info-color);
+    --tone-background: var(--tone-info-background, color-mix(in srgb, var(--tone-info-color) 6%, #fff));
+    --tone-border: var(--tone-info-border, var(--notice-border-color));
+}
+
+:where([data-notice][data-tone="success"]) {
+    --tone-color: var(--tone-success-color);
+    --tone-background: var(--tone-success-background, color-mix(in srgb, var(--tone-success-color) 6%, #fff));
+    --tone-border: var(--tone-success-border, var(--notice-border-color));
+}
+
+:where([data-notice][data-tone="warning"]) {
+    --tone-color: var(--tone-warning-color);
+    --tone-background: var(--tone-warning-background, color-mix(in srgb, var(--tone-warning-color) 6%, #fff));
+    --tone-border: var(--tone-warning-border, var(--notice-border-color));
+}
+
+:where([data-notice][data-tone="danger"]) {
+    --tone-color: var(--tone-danger-color);
+    --tone-background: var(--tone-danger-background, color-mix(in srgb, var(--tone-danger-color) 6%, #fff));
+    --tone-border: var(--tone-danger-border, var(--notice-border-color));
+}
+
+/* The app's icon, in the tone's colour, on the copy's first line. */
+:where([data-notice-icon]) {
+    display: grid;
+    flex: none;
+    place-items: center;
+    inline-size: var(--notice-icon-size);
+    block-size: 1lh;
+    color: var(--tone-color, currentColor);
+}
+
+[data-notice-icon] > svg {
+    inline-size: var(--notice-icon-size);
+    block-size: var(--notice-icon-size);
+}
+
+/* The copy takes the line; the action sits at its inline end, or wraps under it where the two do not fit. */
+:where([data-notice-body]) {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--notice-gap);
+    min-inline-size: 0;
+}
+
+:where([data-notice-copy]) {
+    flex: 1 1 16rem;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+}
+
+/* The title, whatever heading or paragraph the app makes it: the copy's line height and ink, bolder. */
+[data-notice] [data-notice-title] {
+    margin-block: 0 var(--notice-title-gap);
+    margin-inline: 0;
+    color: inherit;
+    font-size: var(--notice-title-font-size);
+    font-weight: var(--notice-title-font-weight);
+    line-height: inherit;
+}
+
+/* After the title's rule, so a title alone keeps no gap under it. */
+[data-notice-copy] > :first-child {
+    margin-block-start: 0;
+}
+
+[data-notice-copy] > :last-child {
+    margin-block-end: 0;
+}
+
+/* Shrinks below its content on a phone, so its buttons wrap inside the notice rather than out of it. */
+:where([data-notice-action]) {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    min-inline-size: 0;
+}

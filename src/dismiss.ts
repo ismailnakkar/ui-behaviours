@@ -1,10 +1,12 @@
-import {closestTo, moveFocusTo} from './helpers.js';
+import {closestTo, mayAnimate, moveFocusTo} from './helpers.js';
+import {slideOut, TOAST} from './toast.js';
 
 const DISMISS_FADE_MS = 150;
 
 /**
- * data-dismiss: the button fades its banner out and hides it. Focus is moved out first: focus inside a hidden element
- * falls to <body> and loses the keyboard user's place.
+ * data-dismiss: the button fades its banner out, or slides its toast out, and hides it. Focus is moved out first: focus
+ * inside a hidden element falls to <body> and loses the keyboard user's place. In a dialog it goes to the dialog, as an
+ * open modal leaves <main> inert.
  */
 export function dismissBanner(event: MouseEvent): void {
     const banner = closestTo(event, '[data-dismiss]')?.parentElement;
@@ -14,10 +16,14 @@ export function dismissBanner(event: MouseEvent): void {
     }
 
     if (banner.contains(document.activeElement)) {
-        moveFocusTo(document.querySelector('main'), {preventScroll: true});
+        moveFocusTo(banner.closest('dialog') ?? document.querySelector('main'), {preventScroll: true});
     }
 
-    fadeOut(banner);
+    if (banner.matches(TOAST)) {
+        slideOut(banner);
+    } else {
+        fadeOut(banner);
+    }
 }
 
 // Hidden, not removed, so a page may show the banner again; inert while it fades, at once under reduced motion or
@@ -31,7 +37,7 @@ function fadeOut(banner: HTMLElement): void {
         release();
     };
 
-    if (typeof banner.animate !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!mayAnimate(banner)) {
         hide();
 
         return;
