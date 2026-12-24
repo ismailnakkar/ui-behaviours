@@ -1504,6 +1504,15 @@ Run this package's suite with `npm test`: oxlint, the type check, then Vitest. T
 
 ## Upgrading
 
+### From 5.6
+
+- A fix: on a page without `performance` (null in a slice of hardened Firefox builds), every behaviour that times by
+  it threw: a form's pressed button stayed open to a second press, the press that opened a dialog could send its
+  form, a printed countdown stopped `installUiBehaviours()` before the behaviours after it, and a success or an info
+  toast never hid. They now time by `Date.now()` there, and by the monotonic `performance.now()` wherever it
+  exists, as before. Nothing to change.
+- Require `^5.6.1` to rely on it.
+
 ### From 5.5
 
 - [Toasts](#toasts), new and opt-in: `data-toast` cards in a `data-toasts` region, said and slid in on install, a

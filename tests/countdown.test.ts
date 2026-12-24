@@ -23,7 +23,9 @@ beforeEach(() => {
     document.documentElement.lang = 'en';
 });
 
+// Globals first: the fake timers put back the performance object they faked.
 afterEach(() => {
+    vi.unstubAllGlobals();
     vi.useRealTimers();
     document.body.innerHTML = '';
     document.documentElement.removeAttribute('data-hold-guard');
@@ -136,6 +138,25 @@ describe('a countdown', () => {
         vi.advanceTimersByTime(1);
 
         expect(button.textContent).toBe('Send again in 5 seconds');
+    });
+
+    // A slice of hardened Firefox builds has no performance (null): the countdown runs on Date.now() there. It stops
+    // short of zero, whose countdown-end event happy-dom cannot make without performance.
+    it('counts down without performance', async () => {
+        vi.stubGlobal('performance', null);
+        document.body.innerHTML = `<button type="submit" ${RESEND}>Send a new code</button>`;
+        const button = document.querySelector('button')!;
+        const {startCountdown} = await import('../src/index.js');
+
+        startCountdown(button, 3);
+        expect(button.textContent).toBe('Send again in 3 seconds');
+
+        vi.advanceTimersByTime(999);
+        expect(button.textContent).toBe('Send again in 3 seconds');
+
+        vi.advanceTimersByTime(1001);
+        expect(button.textContent).toBe('Send again in 1 second');
+        expect(button.dataset.heldBy).toBe('cooldown');
     });
 
     it('leaves a cooldown without data-countdown-seconds to its own waiter', async () => {

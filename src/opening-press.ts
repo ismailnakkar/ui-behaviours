@@ -1,3 +1,4 @@
+import {eventTime, now} from './clock.js';
 import {DIALOG, submitMethod} from './helpers.js';
 
 /*
@@ -33,12 +34,12 @@ export function installOpeningPress(): void {
 export function openByPress(dialog: HTMLDialogElement): void {
     dialog.showModal();
     // Not the click's timeStamp: on a busy page that is long past by the time the dialog shows.
-    opened = {dialog, at: performance.now()};
+    opened = {dialog, at: now()};
     enterOpened = true;
 }
 
-function startPress({timeStamp}: Event): void {
-    pressed = timeStamp;
+function startPress(event: Event): void {
+    pressed = eventTime(event);
 }
 
 // Once its submit, which follows at once, is handled. A press that started meanwhile on a busy page stays under way.
@@ -52,7 +53,7 @@ function endPress(): void {
 
 // By when the press was made: on a busy page a double click's second press is handled, or released, long after.
 function isOpening(): boolean {
-    return (pressed ?? performance.now()) - opened.at < OPENING_MS;
+    return (pressed ?? now()) - opened.at < OPENING_MS;
 }
 
 function ignoreSubmit(event: SubmitEvent): void {

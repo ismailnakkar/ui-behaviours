@@ -3,6 +3,7 @@
  * at zero, whether the server printed it counting (data-countdown-seconds) or a page script started it. Display only:
  * the server enforces the wait.
  */
+import {now} from './clock.js';
 import {addReason, HELD, type Holdable, liftHold, placeHold, reasons} from './held.js';
 import {adoptDeclaredWaits, CLAIMED, declared} from './waits.js';
 
@@ -71,8 +72,8 @@ export function startCountdown(button: HTMLButtonElement | HTMLInputElement, sec
     adoptDeclaredWaits(button.ownerDocument);
 
     const run: Run = {
-        // From the monotonic clock, not a tick count: a background tab's throttled timers never make it lag.
-        deadline: performance.now() + (Number.isFinite(seconds) ? seconds : 0) * SECOND_MS,
+        // From the page's clock (clock.ts), not a tick count: a background tab's throttled timers never make it lag.
+        deadline: now() + (Number.isFinite(seconds) ? seconds : 0) * SECOND_MS,
         words: wordsOf(button),
     };
 
@@ -88,7 +89,7 @@ function countDown(button: Holdable, run: Run): void {
         return;
     }
 
-    const left = Math.ceil((run.deadline - performance.now()) / SECOND_MS);
+    const left = Math.ceil((run.deadline - now()) / SECOND_MS);
 
     if (left <= 0) {
         runs.delete(button);
@@ -99,7 +100,7 @@ function countDown(button: Holdable, run: Run): void {
     }
 
     placeHold(button, COOLDOWN, {label: run.words(left)});
-    setTimeout(() => tick(button, run), run.deadline - (left - 1) * SECOND_MS - performance.now());
+    setTimeout(() => tick(button, run), run.deadline - (left - 1) * SECOND_MS - now());
 }
 
 // Let go by another copy or script: the countdown is over, and never reaches zero.

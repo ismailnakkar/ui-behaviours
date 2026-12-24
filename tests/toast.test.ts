@@ -12,10 +12,11 @@ beforeEach(() => {
     vi.useFakeTimers();
 });
 
+// Globals first: the fake timers put back the performance object they faked.
 afterEach(() => {
+    vi.unstubAllGlobals();
     vi.useRealTimers();
     vi.restoreAllMocks();
-    vi.unstubAllGlobals();
     document.body.innerHTML = '';
 });
 
@@ -105,6 +106,21 @@ describe('a toast on the page', () => {
         vi.advanceTimersByTime(1);
         expect(shown!.hidden).toBe(true);
         expect(message(shown!)).toBe('Saved.');
+    });
+
+    // A slice of hardened Firefox builds has no performance (null): the 6 seconds run on Date.now() there. happy-dom's
+    // own animate() reads performance, which a browser's does not need.
+    it('hides a success 6 seconds after it is said without performance', () => {
+        animations();
+        vi.stubGlobal('performance', null);
+        const [shown] = page(toast('success', 'Saved.'));
+
+        installToasts();
+        vi.advanceTimersByTime(ANNOUNCED + SHOWN_FOR - 1);
+        expect(shown!.hidden).toBe(false);
+
+        vi.advanceTimersByTime(1);
+        expect(shown!.hidden).toBe(true);
     });
 
     it.each(['warning', 'danger'] as const)('never hides a %s by itself', (tone) => {

@@ -3,6 +3,7 @@
  * them by hand, keeps on a waiting button, so two waiters never overwrite each other. Internal: its public API is
  * ./hold.
  */
+import {now} from './clock.js';
 
 /** A button a wait holds: a `<button>`, or an `<input>` button. */
 export type Holdable = HTMLButtonElement | HTMLInputElement;
@@ -71,7 +72,7 @@ const pressWaits = new WeakMap<Holdable, PressWait>();
 
 /** Notes the visitor's press on the button: the second of the waits it starts counts from now. */
 export function notePress(button: Element): void {
-    pressedAt.set(button, performance.now());
+    pressedAt.set(button, now());
 }
 
 /** Whether any reason holds the button. */
@@ -144,16 +145,16 @@ function pressWaitOn(button: Holdable, reason: string): PressWait {
 
     clearTimeout(running?.timer);
 
-    const now = performance.now();
-    const startedAt = pressedAt.get(button) ?? (reasons(button, HELD).includes(reason) ? -Infinity : now);
+    const current = now();
+    const startedAt = pressedAt.get(button) ?? (reasons(button, HELD).includes(reason) ? -Infinity : current);
     const wait: PressWait = {deadline: startedAt + PRESS_GRACE_MS, looks: new Map()};
 
-    if (wait.deadline > now) {
+    if (wait.deadline > current) {
         // The looks wait out the second only while their reasons still hold the button: a release by any copy ends one.
         wait.timer = setTimeout(() => {
             wait.timer = undefined;
             wait.looks.forEach((look, each) => reasons(button, HELD).includes(each) && placeLook(button, each, look));
-        }, wait.deadline - now);
+        }, wait.deadline - current);
     }
 
     pressWaits.set(button, wait);

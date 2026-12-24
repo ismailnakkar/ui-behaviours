@@ -443,7 +443,9 @@ describe('a hold\'s words', () => {
 });
 
 describe('a wait after a press', () => {
+    // Globals first: the fake timers put back the performance object they faked.
     afterEach(() => {
+        vi.unstubAllGlobals();
         vi.useRealTimers();
     });
 
@@ -552,6 +554,27 @@ describe('a wait after a press', () => {
 
         expect(pay.dataset.busyBy).toBe('captcha');
         expect(pay.textContent).toBe('Checking');
+    });
+
+    // A slice of hardened Firefox builds has no performance (null): the second runs on Date.now() there.
+    it('counts the press\'s second without performance, and opens the button on release', () => {
+        vi.useFakeTimers();
+        vi.stubGlobal('performance', null);
+        const pay = button();
+
+        hold(pay, 'report', {busy: true, label: 'Loading', afterPress: true});
+        expect(pay.disabled).toBe(true);
+
+        vi.advanceTimersByTime(999);
+        expect(plain(pay)).toEqual(['Pay', false, false]);
+
+        vi.advanceTimersByTime(1);
+        expect(pay.dataset.busyBy).toBe('report');
+        expect(pay.textContent).toBe('Loading');
+
+        release(pay, 'report');
+        expect(pay.disabled).toBe(false);
+        expect(plain(pay)).toEqual(['Pay', false, false]);
     });
 });
 

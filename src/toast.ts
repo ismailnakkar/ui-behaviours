@@ -3,6 +3,7 @@
  * end. A success or an info hides by itself after 6 seconds, paused while the pointer is on it or the focus in it; a
  * warning or a danger stays until its data-dismiss button closes it.
  */
+import {now} from './clock.js';
 import {mayAnimate} from './helpers.js';
 import {followModals} from './toast-region.js';
 
@@ -220,7 +221,7 @@ class Clock {
 
         clearTimeout(this.#expiry);
         this.#expiry = undefined;
-        this.#left -= performance.now() - this.#since;
+        this.#left -= now() - this.#since;
     }
 
     #resume(): void {
@@ -228,7 +229,7 @@ class Clock {
             return;
         }
 
-        this.#since = performance.now();
+        this.#since = now();
         this.#expiry = setTimeout(() => {
             this.#expiry = undefined;
             this.#running = false;
