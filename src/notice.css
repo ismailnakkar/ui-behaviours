@@ -1,10 +1,11 @@
 /*
  * Notices (README, "Notices"): a lasting state or requirement printed beside what it concerns, a [data-notice] with
- * the tone's rail and icon, its copy (a [data-notice-title] first, if it has one), and an action that wraps under the
- * copy on a narrow screen. Every app value is a custom property; the defaults sit in :where(:root), or beside a read
- * that needs the tone. The notice and its boxes sit in :where(), so any rule of the app's wins; the parts an app's
- * element rules must not reach (the copy's outer margins, the title's look, the icon's size) are plain attribute
- * selectors, which outweigh a bare `p`, `h3` or `svg`, and still take every value from a custom property.
+ * the tone's rail, its lead (the tone's icon and the copy, a [data-notice-title] first if it has one), and an action
+ * that wraps under the lead on a narrow screen. Every app value is a custom property; the defaults sit in
+ * :where(:root), or beside a read that needs the tone. The notice and its boxes sit in :where(), so any rule of the
+ * app's wins; the parts an app's element rules must not reach (the copy's outer margins, the title's look, the icon's
+ * size) are plain attribute selectors, which outweigh a bare `p`, `h3` or `svg`, and still take every value from a
+ * custom property.
  *
  * Light colours only, as range-picker.css: a dark page sets its own.
  */
@@ -34,17 +35,34 @@
     gap: var(--notice-gap);
 }
 
+/* Clipped, so the rail inside it follows its rounded corners: what must leave the box opens in the top layer. */
 :where([data-notice]) {
+    position: relative;
     box-sizing: border-box;
+    overflow: clip;
     padding: var(--notice-padding);
     border: 1px solid var(--tone-border, var(--notice-border-color));
-    border-inline-start: var(--notice-rail-width) solid var(--tone-color, currentColor);
     border-radius: var(--notice-radius);
     background: var(--tone-background, #fff);
     box-shadow: var(--notice-shadow);
     color: var(--notice-ink);
     font-size: var(--notice-font-size);
     line-height: var(--notice-line-height);
+}
+
+/* The rail: a straight strip in the tone's accent inside the 1px start edge, not a border bent round the corners. */
+:where([data-notice])::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: var(--notice-rail-width);
+    background: var(--tone-color, currentColor);
+}
+
+/* The rail's width less the 1px edge, before the first part: the content sits the rail and the padding in. */
+:where([data-notice] > :first-child) {
+    margin-inline-start: max(0px, var(--notice-rail-width) - 1px);
 }
 
 /* Each tone's ground a faint tint of its accent and its border the notices' one, unless the app sets the tone's own. */
@@ -87,7 +105,7 @@
     block-size: var(--notice-icon-size);
 }
 
-/* The copy takes the line; the action sits at its inline end, or wraps under it where the two do not fit. */
+/* The lead takes the line; the action sits at its inline end, or wraps under it where the two do not fit. */
 :where([data-notice-body]) {
     display: flex;
     flex: 1;
@@ -97,8 +115,26 @@
     min-inline-size: 0;
 }
 
+/*
+ * The icon and the copy as one, so the icon keeps to the copy's first line however tall the action beside them is.
+ * The lead (or, in markup without one, the copy) grows 999 times as fast as the action, so beside it the action keeps
+ * its own width, and on a row of its own takes the row. The lead's minimum is the copy's 16rem, plus the icon and the
+ * gap where it holds an icon, so the action wraps where it did before.
+ */
+:where([data-notice-lead]) {
+    display: flex;
+    flex: 999 1 16rem;
+    align-items: flex-start;
+    gap: var(--notice-gap);
+    min-inline-size: 0;
+}
+
+:where([data-notice-lead]:has(> [data-notice-icon])) {
+    flex-basis: calc(16rem + var(--notice-icon-size) + var(--notice-gap));
+}
+
 :where([data-notice-copy]) {
-    flex: 1 1 16rem;
+    flex: 999 1 16rem;
     min-inline-size: 0;
     overflow-wrap: anywhere;
 }
@@ -122,12 +158,22 @@
     margin-block-end: 0;
 }
 
-/* Shrinks below its content on a phone, so its buttons wrap inside the notice rather than out of it. */
-:where([data-notice-action]) {
+/*
+ * On a row of its own (a phone) the action and its controls fill the row, a form's button too, and still shrink below
+ * their content, so a long label wraps inside the notice rather than out of it.
+ */
+:where([data-notice-action], [data-notice-action] > form) {
     display: flex;
-    flex: 0 1 auto;
+    flex: 1 1 auto;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
     min-inline-size: 0;
+}
+
+/* Each control takes its share of the row, its label centred however wide that makes it. */
+:where([data-notice-action] > *, [data-notice-action] > form > *) {
+    flex: 1 1 auto;
+    justify-content: center;
+    text-align: center;
 }

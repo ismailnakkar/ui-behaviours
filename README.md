@@ -1140,16 +1140,19 @@ own. The slide is the script's; the stylesheet moves nothing.
 
 A lasting state or requirement (verify your email, withdrawals on hold, an address mail cannot reach) is a notice
 beside what it concerns, its fix a button or a link inside it. The notice stylesheet draws one: the tone's rail on the
-inline start and its icon, the copy, and an action at the inline end that wraps under the copy where the two do not fit
-(on a phone). No script: a notice shows with the page and says nothing of its own.
+inline start, the lead (its icon and the copy), and an action at the inline end that wraps under the lead where the two
+do not fit (on a phone), where it and its controls fill the row. No script: a notice shows with the page and says
+nothing of its own.
 
 ```html
 <div data-notice data-tone="warning">
-    <span data-notice-icon aria-hidden="true"><svg>…</svg></span>
     <div data-notice-body>
-        <div data-notice-copy>
-            <h3 data-notice-title>Verify your email</h3>
-            <p>Verify your email address to request a withdrawal.</p>
+        <div data-notice-lead>
+            <span data-notice-icon aria-hidden="true"><svg>…</svg></span>
+            <div data-notice-copy>
+                <h3 data-notice-title>Verify your email</h3>
+                <p>Verify your email address to request a withdrawal.</p>
+            </div>
         </div>
         <div data-notice-action><a href="/email/verify">Send the link again</a></div>
     </div>
@@ -1157,14 +1160,18 @@ inline start and its icon, the copy, and an action at the inline end that wraps 
 ```
 
 - `data-tone` is `info`, `success`, `warning` or `danger`, as a toast's.
-- The icon is the app's, hidden from screen readers: the copy says it all. Leave the icon box out for a notice with no
-  icon, and the action box for one with nothing to do.
+- The icon is the app's, hidden from screen readers: the copy says it all. It sits in the lead beside the copy, on the
+  copy's first line however tall the action beside them is. Leave the icon box out for a notice with no icon, and the
+  action box for one with nothing to do.
 - The copy holds the app's markup; its first and last child lose their outer margins, whatever the app's own `p` rule
   gives them. A title is the copy's first child, marked `data-notice-title`, in the heading level the page needs (or a
   `<p>`): it takes the copy's ink and line height, bolder, with a small gap under it, whatever the app's heading rules
   say.
-- The action shrinks with the notice: on a phone it wraps under the copy, and its buttons wrap inside it rather than
-  past the notice's edge.
+- The action shrinks with the notice: on a phone it wraps under the lead, its controls (a form's button too) fill the
+  row with their labels centred, and the labels wrap inside it rather than past the notice's edge.
+- The rail is a strip inside the notice's 1px start edge, and the notice clips what overflows it, so the rail keeps to
+  its rounded corners. A menu or a tooltip in a notice opens in the top layer (a popover or a dialog), or it is cut
+  off at the notice's edge.
 - A notice is no live region. One a script reveals, which is to be said, takes a `role="status"` of the app's
   (`role="alert"` for a danger).
 
@@ -1175,8 +1182,8 @@ import '@ismailnakkar/ui-behaviours/notice.css';
 | Property | Default | Is |
 |---|---|---|
 | `--notice-ink` | `#1c2130` | its text colour |
-| `--notice-border-color` | `#e6e8ef` | every tone's border, but for the rail, unless the tone sets its own |
-| `--notice-rail-width` | `0.25rem` | the rail on its inline start, in the tone's accent (`0` for none) |
+| `--notice-border-color` | `#e6e8ef` | every tone's border, all round, unless the tone sets its own |
+| `--notice-rail-width` | `0.25rem` | the rail inside its inline start edge, in the tone's accent (`0` for none) |
 | `--notice-radius` | `0.5rem` | its corners |
 | `--notice-padding` | `0.875rem 1rem` | the room inside it |
 | `--notice-gap` | `0.75rem` | the room between the icon, the copy and the action |
@@ -1189,12 +1196,12 @@ import '@ismailnakkar/ui-behaviours/notice.css';
 | `--notice-title-gap` | `0.25rem` | the room under the title |
 | `--tone-info-color`, `--tone-success-color`, `--tone-warning-color`, `--tone-danger-color` | as [toasts](#toasts)' | each tone's accent |
 | `--tone-info-background`, `--tone-success-background`, `--tone-warning-background`, `--tone-danger-background` | a 6% tint of the tone's accent on white | each tone's ground (`#fff` on all four for a card look) |
-| `--tone-info-border`, `--tone-success-border`, `--tone-warning-border`, `--tone-danger-border` | `--notice-border-color` | each tone's border colour, but for the rail |
+| `--tone-info-border`, `--tone-success-border`, `--tone-warning-border`, `--tone-danger-border` | `--notice-border-color` | each tone's border colour, all round |
 | `--tone-color`, `--tone-background`, `--tone-border` | the tone's own | set on each notice from its `data-tone`, for a rule of the app's to read |
 
-As in `toast.css`, the notice and its boxes sit in `:where()`, and the parts an app's element rules must not reach use
-plain attribute selectors: the copy's outer margins, the title and the icon's size, each set from a token above. A
-notice's `display: flex` holds only while it is not `hidden`.
+As in `toast.css`, the notice and its boxes sit in `:where()` (the rail weighs its `::before` alone), and the parts an
+app's element rules must not reach use plain attribute selectors: the copy's outer margins, the title and the icon's
+size, each set from a token above. A notice's `display: flex` holds only while it is not `hidden`.
 
 ## Range picker
 
@@ -1506,12 +1513,22 @@ Run this package's suite with `npm test`: oxlint, the type check, then Vitest. T
 
 ### From 5.6
 
+- [Notices](#notices): the icon and the copy now sit together in a `data-notice-lead` inside `data-notice-body`, so
+  the icon stays on the copy's first line beside a taller action, where it sat above it before. Wrap them in
+  `<div data-notice-lead>`, as the README's markup shows; `ismailnakkar/laravel-ui-behaviours` `^5.0.0` prints it in
+  `<x-ui-behaviours::notice>`. Markup without one keeps the icon beside the body, as before.
+- The rail is now drawn inside the box: a straight strip in the tone's accent inside a 1px start edge in the tone's
+  border colour, clipped by the notice's rounded corners, rather than a thick start border bent round them. The
+  content keeps its inset. The notice clips what overflows it (`overflow: clip`): a menu or a tooltip in one opens in
+  the top layer.
+- On a row of its own (a phone) the action and its controls fill the row, a button in a form among them, their labels
+  centred, where they stopped at their own width.
 - A fix: on a page without `performance` (null in a slice of hardened Firefox builds), every behaviour that times by
   it threw: a form's pressed button stayed open to a second press, the press that opened a dialog could send its
   form, a printed countdown stopped `installUiBehaviours()` before the behaviours after it, and a success or an info
   toast never hid. They now time by `Date.now()` there, and by the monotonic `performance.now()` wherever it
   exists, as before. Nothing to change.
-- Require `^5.6.1` to rely on it.
+- Require `^5.7.0` to rely on the notice's lead and rail, `^5.6.1` for the fix.
 
 ### From 5.5
 
