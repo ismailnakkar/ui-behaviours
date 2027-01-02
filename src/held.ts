@@ -4,6 +4,7 @@
  * ./hold.
  */
 import {now} from './clock.js';
+import {once} from './helpers.js';
 
 /** A button a wait holds: a `<button>`, or an `<input>` button. */
 export type Holdable = HTMLButtonElement | HTMLInputElement;
@@ -69,6 +70,9 @@ const pressedAt = new WeakMap<Element, number>();
  * that holds the button for it, with the look it shows once the second is over. It goes with the last of them.
  */
 const pressWaits = new WeakMap<Holdable, PressWait>();
+
+/** The page's width when a button last took its idle width, or at the last resize since. */
+let pageWidth = 0;
 
 /** Notes the visitor's press on the button: the second of the waits it starts counts from now. */
 export function notePress(button: Element): void {
@@ -297,7 +301,29 @@ function keepIdleWidth(button: Holdable): void {
 
     if (width && width !== NO_WIDTH) {
         button.style.setProperty(IDLE_WIDTH, width);
+        pageWidth = currentPageWidth();
+        dropIdleWidthsOnNarrowerPage();
     }
+}
+
+// A phone turned meanwhile: the width of the wider page would make this one wider than its screen. Not capped by a
+// min(…, 100%) instead: a percentage counts for nothing in a parent as wide as its content (a flex item's form), so the
+// button would shrink to its words there. Found on the page, not kept in a list: a waiting button may leave it for good.
+const dropIdleWidthsOnNarrowerPage = once(() => {
+    addEventListener('resize', () => {
+        const width = currentPageWidth();
+
+        if (width < pageWidth) {
+            document.querySelectorAll<Holdable>(`[${LABELLED}]`).forEach(dropIdleWidth);
+        }
+
+        pageWidth = width;
+    });
+});
+
+// Not innerWidth, which grows with a page that is wider than a phone's screen.
+function currentPageWidth(): number {
+    return document.documentElement.clientWidth;
 }
 
 // Leaves no empty style attribute behind on a button that had none.

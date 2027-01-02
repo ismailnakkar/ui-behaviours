@@ -1,4 +1,4 @@
-import {isCheckbox, isRadio} from './helpers.js';
+import {isCheckbox, isRadio, setHidden} from './helpers.js';
 
 /** A field that data-show-if reads: a radio, a checkbox or a select. */
 type Chooser = HTMLInputElement | HTMLSelectElement;
@@ -21,11 +21,11 @@ export function showOnChange({target}: Event): void {
         return;
     }
 
-    for (const element of (target.form ?? document).querySelectorAll<HTMLElement>('[data-show-if]')) {
+    for (const element of (target.form ?? document).querySelectorAll<HTMLElement | SVGElement>('[data-show-if]')) {
         const condition = showIfOf(element);
 
         if (condition?.name === target.name && speaksFor(target, condition.value)) {
-            element.hidden = !holds(target, condition.value);
+            setHidden(element, !holds(target, condition.value));
         }
     }
 }
@@ -42,7 +42,7 @@ function holds(field: Chooser, value: string): boolean {
         : field.checked && field.value === value;
 }
 
-function showIfOf(element: HTMLElement): Condition | null {
+function showIfOf(element: HTMLElement | SVGElement): Condition | null {
     const condition = element.dataset.showIf ?? '';
     const at = condition.indexOf(SHOW_IF_SEPARATOR);
 

@@ -3,7 +3,7 @@
  * page's holds too: the guard, and the declared waits (waits.js). Its own entry (./send), free of side effects, for a
  * page that runs no installUiBehaviours(): a closed link-page bundle.
  */
-import {closestTo, DIALOG, GET, NEW_TAB, once, submitMethod, submitTarget} from './helpers.js';
+import {closestTo, DIALOG, GET, NEW_TAB, once, submitButtons, submitMethod, submitTarget} from './helpers.js';
 import {type Holdable, isHeld, liftHold, notePress, placeHold} from './held.js';
 import {adoptDeclaredWaits, guardHeldButtons} from './waits.js';
 
@@ -126,10 +126,4 @@ function letGo(form: HTMLFormElement): void {
     for (const button of submitButtons(form)) {
         liftHold(button, SENDING);
     }
-}
-
-// By form owner, not form.elements, which leaves image buttons out; form="…" ones outside the form count too.
-function submitButtons(form: HTMLFormElement): Holdable[] {
-    return [...form.ownerDocument.querySelectorAll<Holdable>('button, input')]
-        .filter((element) => element.form === form && (element.type === 'submit' || element.type === 'image'));
 }

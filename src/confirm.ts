@@ -1,8 +1,9 @@
 import {notePress} from './held.js';
+import {isResubmit} from './resubmit.js';
 
 /** data-confirm: a form, or its pressed submit button, asks its question before it sends; only a yes sends. */
 export function confirmSubmit(event: SubmitEvent): void {
-    if (event.defaultPrevented || !(event.target instanceof HTMLFormElement)) {
+    if (event.defaultPrevented || !(event.target instanceof HTMLFormElement) || isResubmit(event.target)) {
         return;
     }
 

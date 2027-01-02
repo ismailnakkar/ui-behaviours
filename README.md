@@ -9,8 +9,11 @@ by itself, and close a `<details>` menu on an outside click or Escape.
 They listen on the document, so markup added later works too. A `post()` helper sends a page script's request the way
 Laravel expects one.
 
-A date range picker over [Cally](https://wicky.nillia.ms/cally/) has its own entry, so pages without one never load the
-calendar, and an optional stylesheet themed by custom properties. A second optional stylesheet draws
+[Passkeys and confirming](#passkeys-and-confirming) has its own entry: a form asks the browser for a passkey, or waits
+until the person has confirmed in a window that it is still them.
+
+A date range picker over [Cally](https://wicky.nillia.ms/cally/) has its own entry too, so pages without one never load
+the calendar, and an optional stylesheet themed by custom properties. A second optional stylesheet draws
 [scrollbars](#scrollbars) that stay in sight, a third a [busy spinner](#busy-spinner) on waiting buttons, a fourth the
 one [disabled look](#disabled-look), a fifth hides the [status region](#status-region), and two more draw
 [toasts](#toasts) and [notices](#notices), themed by the app's palette. Nothing else ships styles, and nothing ships
@@ -25,7 +28,8 @@ npm i @ismailnakkar/ui-behaviours
 ```
 
 The behaviours have no dependencies. The [range picker](#range-picker) needs Cally, an optional peer dependency whose
-range npm checks (`npm i cally`). Type declarations are included.
+range npm checks (`npm i cally`), and [passkeys and confirming](#passkeys-and-confirming) needs `@laravel/passkeys`,
+another one (`npm i @laravel/passkeys`). Type declarations are included.
 
 ## Usage
 
@@ -90,6 +94,12 @@ Then mark up the page:
 | [`data-notice`](#notices) | an inline notice | its look, with `notice.css`; no script |
 | [`data-notice-title`](#notices) | a heading or a paragraph in a notice's copy | the notice's title look |
 | [`data-dropdown`](#data-dropdown) | a `<details>` | closes it on a click outside it or Escape |
+| [`data-needs-proof="purpose"`](#data-needs-proofpurpose) | a form or a submit button | asks in the page's window whether it is still the owner, then sends |
+| [`data-passkey="use"`](#data-passkeyuse) | a form | asks the browser for a passkey: `add`, `sign-in` or `confirm` |
+| [`data-if-passkeys="supported"`](#data-if-passkeys) | any element printed `hidden` | shown on install where the browser has passkeys (`"unsupported"`: where it has none) |
+| [`data-proof-window="url"`](#the-window) | a `<dialog>`, one per page | the window that asks; its parts have [attributes of their own](#the-window) |
+
+The last four need [an entry of their own](#passkeys-and-confirming).
 
 ### `data-copy="id"`
 
@@ -564,8 +574,9 @@ its ring and words show at once.
 
 While words show, the button keeps its idle width: the first words set its inline `min-inline-size` to the width it had
 with its own label, and the label's return clears it, so shorter words never move the layout (longer ones still widen
-it). The hold owns that inline property while words show, so give a button's own minimum width in the stylesheet, not
-its `style`.
+it). A page that gets narrower meanwhile (a phone turned upright) drops it, or the button would make the page wider than
+the screen; the button is then as wide as your styles make it with the words. The hold owns that inline property while
+words show, so give a button's own minimum width in the stylesheet, not its `style`.
 
 `release(button, reason)` lets that reason go; a reason that does not hold the button changes nothing, and says
 nothing, so a button the page disabled stays disabled. The last release opens the button before its label comes back,
@@ -738,8 +749,8 @@ that prints a held button and a script that cannot import the package follow the
   value, and shows the words as its `value`; once `data-label-by` is empty, `data-idle-label` goes back to `value` (an
   empty one removes `value`). An image button gets no words and no `data-label-by`. The button is shut before its words
   are written. When the idle label is put away, the button's inline `min-inline-size` takes its computed inline size
-  (none if the browser computes none), and it is removed when the idle label comes back, with the `style` attribute if
-  nothing else is left in it.
+  (none if the browser computes none), and it is removed when the idle label comes back, or before that once the page
+  gets narrower, with the `style` attribute if nothing else is left in it.
 
   ```html
   <button aria-disabled="true" data-held-by="captcha" data-busy-by="captcha"
@@ -779,6 +790,9 @@ The package sets attributes and the browser's own states; the app styles them:
 - `[hidden]` on a dismissed banner. A `display` of the app's own on the banner (a `flex` class, an inline
   `style="display: flex"`) beats the attribute: hide it with `[hidden] { display: none !important; }` (Tailwind 4's
   preflight has this rule), and show a reused banner by clearing `hidden`, not by setting `display`.
+- `[hidden]` on an `<svg>` shown by `data-show-if`, `data-if-passkeys` or `data-proof-when`. The browser's own rule hides
+  HTML elements only, so an icon needs the same `[hidden] { display: none !important; }`, or an element around it that
+  carries the attribute.
 - `details[open]` for an open `data-dropdown`.
 - `[data-step-state="done"]` and `[data-step-state="current"]` on a stepper's progress marks.
 - `dialog`, `dialog::backdrop`, and `dialog[open]` for an opening transition.
@@ -1392,6 +1406,280 @@ stylesheet does.
   summary `aria-live="polite"`, so a pick is read out.
 - Give Cally's previous and next slots an `aria-label`, and its year select a `label` slot.
 
+## Passkeys and confirming
+
+Before a form changes who gets into an account, or where its money goes, the server wants to know that it is still the
+owner who sits there. This entry asks in a window on the page, by a passkey, an authenticator app, a recovery code or a
+code by email, and then sends the form. It also adds passkeys and signs in with one. It needs
+[`@laravel/passkeys`](https://www.npmjs.com/package/@laravel/passkeys), an optional peer dependency whose range npm
+checks:
+
+```bash
+npm i @laravel/passkeys
+```
+
+```js
+import {installUiBehaviours} from '@ismailnakkar/ui-behaviours';
+import {installPasskeys} from '@ismailnakkar/ui-behaviours/passkeys';
+
+installUiBehaviours();
+installPasskeys();
+```
+
+Call both after the page is parsed, in any order; a second call does nothing. Forms and a window added later work too,
+but for [`data-if-passkeys`](#data-if-passkeys), which is read on install. Load the entry only where a page has such a
+form: `import()` it when `[data-needs-proof], [data-passkey]` matches.
+
+The server decides everything: which ways an account has, whether a proof is still fresh, whether a code is right. The
+script keeps no proof and no time. Without the script, without a window on the page, or when the server cannot be
+asked, the form is sent as it is, and the server answers with a page of its own.
+
+**The window is a convenience. The route itself must refuse a request without a proof**, as `curl` opens no window.
+
+### `data-needs-proof="purpose"`
+
+On a form, or on one of its submit buttons: the submit first asks the server whether a fresh proof is there, opens the
+[window](#the-window) if not, and sends the form once the person has confirmed. The pressed button's attribute wins
+over the form's. `data-confirm` asks before it, once.
+
+```html
+<form method="POST" action="/settings/address" data-needs-proof>…</form>
+<form method="POST" action="/settings/payout-account" data-needs-proof="strong">…</form>
+```
+
+The value is a word of the server's, sent along as `?purpose=strong` with every request of the window, so the server can
+offer fewer ways for it. It may be empty. The script reads nothing into it.
+
+- The pressed button is [held](#holding-a-button) for `proof` until the form goes or the window is closed.
+- Closing the window, by its cross, Escape, a click beside it or a script, drops what waited. What was typed in the form
+  stays.
+- One form waits at a time, the one sent last. Leaving the page drops it: a page back from the back-forward cache sends
+  nothing by itself.
+- The form is submitted twice in the page, before and after the window, so a `submit` listener of your own runs twice.
+  The server gets it once.
+- Not supported on a form with `method="get"` or `target="_blank"`, nor on a link: a page that needs a proof asks on a
+  page of its own.
+
+A page script that sends by itself asks with `withProof()`:
+
+```js
+import {post} from '@ismailnakkar/ui-behaviours';
+import {withProof} from '@ismailnakkar/ui-behaviours/passkeys';
+
+withProof('', () => post('/settings/api-keys', new FormData(form)));
+```
+
+### `data-passkey="use"`
+
+On a `method="POST"` form: its submit opens the browser's own window, and sends what comes of it to the form's `action`
+as JSON.
+
+| Value | Does |
+|---|---|
+| `add` | makes a passkey. Its name is the form's field `name`, else `passkey` |
+| `sign-in` | asks for a passkey and signs in |
+| `confirm` | asks for a passkey as the proof, in the [window](#the-window) or on a page of its own |
+
+- **`data-passkey-options="url"`**, on each of them: where the browser's question comes from.
+- **`data-passkey-remember="id"`**, on a `sign-in` form: the checkbox whose tick goes along as `remember`, read after the
+  browser's window.
+
+```blade
+<form method="POST" action="{{ route('passkeys.store') }}" data-needs-proof data-passkey="add"
+      data-passkey-options="{{ route('passkeys.options') }}" data-if-passkeys="supported" hidden>
+    @csrf
+    <p role="alert" data-problem data-refused-text="{{ __('passkeys.refused') }}" data-exists-text="{{ __('passkeys.exists') }}"
+       data-unanswered-text="{{ __('proof.unanswered') }}" data-cancelled-text="{{ __('passkeys.cancelled') }}"></p>
+    <button>{{ __('passkeys.add') }}</button>
+</form>
+```
+
+```blade
+<form method="POST" action="{{ route('passkey-login.store') }}" data-passkey="sign-in"
+      data-passkey-options="{{ route('passkey-login.options') }}" data-passkey-remember="remember" data-if-passkeys="supported" hidden>
+    @csrf
+    <p role="alert" data-problem data-refused-text="{{ __('passkeys.refused') }}" data-unanswered-text="{{ __('proof.unanswered') }}"></p>
+    <button>{{ __('passkeys.sign_in') }}</button>
+</form>
+```
+
+Afterwards the page follows the answer's `redirect`, else loads again; the button stays held for `passkey` until then. A
+page back from the back-forward cache opens it again. One question is open at a time: another form's ends it.
+
+A form with both attributes, as above, asks in the window first. Older Safari versions want a press right before a
+passkey is made, which the window's own steps can use up: it then looks as if the person had closed the browser's
+window. Print `data-cancelled-text` on an `add` form and ask for a second press, which works at once, as the proof is
+fresh. Print the window on every page with such a form: only a script can add a passkey, so without the window there is no
+page of the server's that takes over, and a refusal for want of a proof only loads the page again.
+
+### `data-if-passkeys`
+
+On any element, printed `hidden`: `data-if-passkeys="supported"` is shown on install where the browser has passkeys,
+`data-if-passkeys="unsupported"` where it has none.
+
+### `data-problem`
+
+On an element in a form of the two kinds above or of the window: says what went wrong. Keep it in place, never
+`hidden`, with `role="alert"`. It holds the app's words, and one that is missing says nothing:
+
+| Attribute | Said when |
+|---|---|
+| `data-refused-text` | the passkey did not work |
+| `data-unanswered-text` | no answer came, or an error of the server |
+| `data-exists-text` | this device has a passkey already (`add` only) |
+| `data-cancelled-text` | the person closed the browser's window; best left out, but for `add` |
+
+A 403, a 409, a 422 and a 429 are said in the server's own words: the first of `errors`, else `message`. After a 401, a
+419 or a 423 (signed out, a page too old, a second step owed), and after a 409 to a `sign-in` (signed in already, in
+another tab), nothing is said and the page is loaded again. The English texts of `@laravel/passkeys` are never shown.
+
+### The window
+
+One per page, a native `<dialog>` outside every form and every other dialog. Its parts:
+
+| Attribute | On | Does |
+|---|---|---|
+| `data-proof-window="url"` | the dialog | makes it the window; `url` answers [the state](#what-the-server-answers) |
+| `data-proof-when="names"` | anything in it | shown only while one of the space-separated names holds, else `hidden` |
+| `data-proof-use="way"` | a `type="button"` | changes to that way; shown only while the account has it, the browser can use it and it is not in use |
+| `data-proof-address` | an element | gets the masked address as text: a `<bdi>` inside the translated sentence |
+| `data-proof-code` | a form with `name="method"` and `name="code"` | sends a typed code to its `action` |
+| `data-proof-mail` | a form | its `action` mails a code. Sent by the script when the window opens with `email` and no code is out |
+
+The names for `data-proof-when` are the step, of which one holds at a time, and what became of the mail:
+
+- `passkey`, `app`, `recovery_code`, `email`: the way in use. The window opens with the first one the browser can use.
+- `unreachable`: only email is left, and the address takes no mail.
+- `unsupported`: this browser can use none of the account's ways.
+- `sending` or `sent`, beside `email`; neither after a mail that failed.
+
+The dialog carries the step as `data-proof-step` too, for styles.
+
+With the components of [`ismailnakkar/laravel-ui-behaviours`](https://github.com/ismailnakkar/laravel-ui-behaviours),
+which pass the attributes through:
+
+```blade
+<x-ui-behaviours::dialog id="proof" data-proof-window="{{ route('proof.show') }}" aria-describedby="proof-text">
+    <x-ui-behaviours::dialog-close aria-label="{{ __('general.close') }}">…</x-ui-behaviours::dialog-close>
+    <span data-proof-when="passkey unsupported">…</span>
+    <span data-proof-when="app" hidden>…</span>
+    <x-ui-behaviours::dialog-title>{{ __('proof.title') }}</x-ui-behaviours::dialog-title>
+
+    <div id="proof-text" role="status">
+        <p data-proof-when="passkey">{{ __('proof.prompt.passkey') }}</p>
+        <p data-proof-when="app" hidden>{{ __('proof.prompt.app') }}</p>
+        <p data-proof-when="recovery_code" hidden>{{ __('proof.prompt.recovery_code') }}</p>
+        <p data-proof-when="sending" hidden>{!! __('proof.sending', ['address' => '<bdi data-proof-address></bdi>']) !!}</p>
+        <p data-proof-when="sent" hidden>{!! __('proof.sent', ['address' => '<bdi data-proof-address></bdi>']) !!}</p>
+        <p data-proof-when="unreachable" hidden>{!! __('proof.unreachable', ['address' => '<bdi data-proof-address></bdi>']) !!}</p>
+        <p data-proof-when="unsupported" hidden>{{ __('proof.unsupported') }}</p>
+    </div>
+
+    <form method="POST" action="{{ route('proof.passkey') }}" data-passkey="confirm"
+          data-passkey-options="{{ route('proof.passkey.options') }}" data-proof-when="passkey">
+        @csrf
+        <p role="alert" data-problem data-refused-text="{{ __('proof.passkey_refused') }}" data-unanswered-text="{{ __('proof.unanswered') }}"></p>
+        <button data-waiting-label="">{{ __('proof.use_passkey') }}</button>
+    </form>
+
+    <form method="POST" action="{{ route('proof.store') }}" data-proof-code data-proof-when="app" hidden>
+        @csrf
+        <input type="hidden" name="method" value="app">
+        <label for="proof-app">{{ __('proof.label.app') }}</label>
+        <input id="proof-app" name="code" required maxlength="64" inputmode="numeric" autocomplete="one-time-code" dir="ltr"
+               aria-describedby="proof-app-problem">
+        <p id="proof-app-problem" role="alert" data-problem data-unanswered-text="{{ __('proof.unanswered') }}"></p>
+        <button data-waiting-label="">{{ __('proof.confirm') }}</button>
+    </form>
+
+    <form method="POST" action="{{ route('proof.store') }}" data-proof-code data-proof-when="recovery_code" hidden>
+        @csrf
+        <input type="hidden" name="method" value="recovery_code">
+        <label for="proof-recovery-code">{{ __('proof.label.recovery_code') }}</label>
+        <input id="proof-recovery-code" name="code" required maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false"
+               dir="ltr" aria-describedby="proof-recovery-code-problem">
+        <p id="proof-recovery-code-problem" role="alert" data-problem data-unanswered-text="{{ __('proof.unanswered') }}"></p>
+        <button data-waiting-label="">{{ __('proof.confirm') }}</button>
+    </form>
+
+    <form method="POST" action="{{ route('proof.store') }}" data-proof-code data-proof-when="email" hidden>
+        @csrf
+        <input type="hidden" name="method" value="email">
+        <label for="proof-email">{{ __('proof.label.email') }}</label>
+        <input id="proof-email" name="code" required maxlength="64" inputmode="numeric" autocomplete="one-time-code" dir="ltr"
+               aria-describedby="proof-email-problem">
+        <p id="proof-email-problem" role="alert" data-problem data-unanswered-text="{{ __('proof.unanswered') }}"></p>
+        <button data-waiting-label="">{{ __('proof.confirm') }}</button>
+    </form>
+
+    <form method="POST" action="{{ route('proof.code') }}" data-proof-mail data-proof-when="email" hidden>
+        @csrf
+        <button data-waiting-label="" data-countdown-words="{{ __('proof.send_again_in') }}">{{ __('proof.send_again') }}</button>
+        <p role="alert" data-problem data-unanswered-text="{{ __('proof.unanswered') }}"></p>
+    </form>
+
+    <button type="button" data-proof-use="passkey" hidden>{{ __('proof.use.passkey') }}</button>
+    <button type="button" data-proof-use="app" hidden>{{ __('proof.use.app') }}</button>
+    <button type="button" data-proof-use="recovery_code" hidden>{{ __('proof.use.recovery_code') }}</button>
+
+    <footer data-proof-when="passkey app">{{ __('proof.lost_device') }}</footer>
+    <footer data-proof-when="recovery_code" hidden>{{ __('proof.no_codes_left') }}</footer>
+    <footer data-proof-when="email" hidden>{{ __('proof.no_email') }}</footer>
+</x-ui-behaviours::dialog>
+```
+
+Email has no `data-proof-use`: an account with another way is not offered it.
+
+- A way without its form is not offered. So leave the passkey's out on a host where the browser has none: a passkey works
+  only on the host it was made for, and below it.
+- Leave room in `maxlength` for a recovery code and for what was copied around a code: what is longer is cut.
+- It opens over the page or over another dialog, and the focus goes to the field, else to the main button, else to the
+  window itself. For its first half second it takes no press, so the second click of a double click neither closes it
+  nor presses anything in it.
+- While one of its requests runs, the submit buttons of its other forms are held too. Another way can still be chosen: it
+  ends the browser's question. A passkey that was already on its way to the server counts all the same.
+- A wrong code empties the field, marks it `aria-invalid="true"` until the next typing and says why in the form's
+  `data-problem`. A code that got no answer stays in the field.
+- After a mail, its button [counts down](#counting-down-a-wait) the seconds until another one can be sent.
+- Style `[hidden]` with `display: none` where a layout class would win over it, and for an `<svg>` with a
+  `data-proof-when` of its own, which no browser hides by itself (see [Styling](#styling)).
+
+A page of its own for the same question, for a browser without JavaScript, can hold the same forms. Outside the window
+`data-proof-code` and `data-proof-mail` do nothing and the forms are sent as they are; `data-passkey="confirm"` follows
+the answer's `redirect`.
+
+### What the server answers
+
+Every request is a Laravel AJAX request in the page's language, as [`post()`](#api) sends one. No answer is empty: a 204
+counts as none. Every 403, 409, 422 and 429 needs a translated sentence.
+
+| Request | Body | Answer |
+|---|---|---|
+| GET the window's `url` | | the state, below |
+| POST a code | the form's fields: `_token`, `method`, `code` | `{"csrf_token": "…"}` |
+| POST for a mail | the form's fields | `{"resend_in": 60}`, seconds |
+| GET the options of a passkey | | `{"options": {…}}`, of WebAuthn |
+| POST a passkey as the proof | `{"credential": {…}, "remember": false}` | `{"csrf_token": "…"}`, and `"redirect"` for a page of its own, which the window leaves alone |
+| POST a passkey to add | `{"name": "…", "credential": {…}}` | `{}`, or `{"redirect": "…"}` |
+| POST a passkey to sign in | `{"credential": {…}, "remember": true}` | `{"redirect": "…"}` |
+
+```json
+{
+    "is_given": false,
+    "methods": ["passkey", "app", "recovery_code"],
+    "email": null
+}
+```
+
+- **`is_given`**: a fresh proof is there, and the form goes at once. Count one that is about to end as over, or the form
+  fails on its way.
+- **`methods`**: the account's ways, strongest first. With none, the form goes and the server refuses it.
+- **`email`**: with `"email"` among the methods
+  `{"address": "j***@example.com", "is_reachable": true, "is_sent": false, "resend_in": 0}`, else `null`.
+  `is_sent` says that a code is out and still works, `resend_in` the seconds until another can be sent.
+- **`csrf_token`**: the token that holds after the proof. A server that starts a new session for it may have a new
+  token; it is written into the page's `<meta name="csrf-token">` and every form's `_token`.
+
 ## API
 
 | Import | Does |
@@ -1404,6 +1692,8 @@ stylesheet does.
 | `toast(tone, message)` | [shows](#toasts) a toast of a script's words, cloned from the region's `data-toast-template` for `tone` (`'info'`, `'success'`, `'warning'` or `'danger'`, the `ToastTone` type), its message as text; returns the toast, removed once it hides; throws when the region has no template for the tone |
 | `post(url, body)` | `fetch()`es a `FormData` or `URLSearchParams` body to `url` as a POST that Laravel answers as an AJAX request; resolves to the `Response` |
 | `installRangePicker()`, from `@ismailnakkar/ui-behaviours/range-picker` | listens on the document for range pickers and writes those already on the page; later calls do nothing |
+| `installPasskeys()`, from `@ismailnakkar/ui-behaviours/passkeys` | listens for the forms that [ask for a passkey or wait for a proof](#passkeys-and-confirming) and for the page's window, and shows what fits the browser; needs `installUiBehaviours()`, before or after it; later calls do nothing |
+| `withProof(purpose, action)`, from `@ismailnakkar/ui-behaviours/passkeys` | runs `action` once the server has a fresh [proof](#data-needs-proofpurpose) for `purpose` (`''` for none), asked for in the page's window; never when the person closes it, and at once on a page without one |
 | `@ismailnakkar/ui-behaviours/range-picker.css` | the range picker's [stylesheet](#styling-the-picker) |
 | `@ismailnakkar/ui-behaviours/scrollbar.css` | the `scrollbar` class's [stylesheet](#scrollbars) |
 | `@ismailnakkar/ui-behaviours/spinner.css` | the [busy spinner](#busy-spinner)'s ring on `data-busy-by` |
@@ -1459,6 +1749,12 @@ customElements.define('calendar-range', class extends HTMLElement {
 });
 ```
 
+For [passkeys and confirming](#passkeys-and-confirming), stub what the browser would do: `PublicKeyCredential` (a
+function: its being there means support), `navigator.credentials` with a `get()` and a `create()` of your own, and
+`fetch`. With fake timers, `await vi.advanceTimersByTimeAsync(…)` after a press: a stopped form waits a task before the
+server is asked. The window takes no press in its first half second: advance 500ms before pressing in it, and wait as
+long in a browser test. A browser test signs in with Chrome's virtual authenticator.
+
 A dismissed banner hides once its 150ms fade ends: wait for it (`vi.waitFor`), or stub `matchMedia` to match
 `(prefers-reduced-motion: reduce)` so it hides at once. A test of a script that calls `post()` stubs `fetch`
 (`vi.stubGlobal('fetch', …)`).
@@ -1510,6 +1806,20 @@ Run this package's suite with `npm test`: oxlint, the type check, then Vitest. T
 `npm run build` compiles it, with its declarations, into `dist/`, the only folder it publishes.
 
 ## Upgrading
+
+### From 5.7
+
+- New and opt-in: [passkeys and confirming](#passkeys-and-confirming), `@ismailnakkar/ui-behaviours/passkeys`. Nothing
+  to change on a page without it.
+- It needs `@laravel/passkeys` `^0.4.2`, an optional peer: install it only for this entry.
+- Call `installPasskeys()` beside `installUiBehaviours()`, and print the window once per page, outside forms and dialogs.
+- A form that waits for a proof is submitted twice in the page: listeners of its own run twice. The server gets it once.
+- A fix: a button showing waiting words kept its idle width in pixels when a phone was turned upright meanwhile, and
+  made the page wider than the screen until the wait was over. The width is now dropped once the page gets narrower.
+  Nothing to change; a hand-written copy of [the hold protocol](#the-hold-protocol) should drop it too.
+- A fix: [`data-show-if`](#data-show-ifnamevalue-and-data-clear-onname) sets the `hidden` attribute on an `<svg>` too,
+  where it did nothing before. The page needs a rule that hides one (see [Styling](#styling)).
+- Require `^5.8.0` to rely on them.
 
 ### From 5.6
 

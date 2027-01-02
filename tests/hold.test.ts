@@ -20,6 +20,22 @@ const idle = (held: Element): HTMLTemplateElement => held.querySelector<HTMLTemp
 const idleWidth = (inlineSize: string): MockInstance<typeof getComputedStyle> => vi.spyOn(window, 'getComputedStyle')
     .mockReturnValue({inlineSize} as unknown as CSSStyleDeclaration);
 
+// Nor has the page a width: it is what the browser would give <html>.
+const turnTo = (width: number): void => {
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(width);
+    window.dispatchEvent(new Event('resize'));
+};
+
+/** A button that took its idle width on a page this wide. */
+const heldAt = (width: number, markup?: string): HTMLButtonElement => {
+    turnTo(width);
+    const pay = button(markup);
+    idleWidth('812px');
+    hold(pay, 'sending', {label: 'Loading'});
+
+    return pay;
+};
+
 const plain = (pay: HTMLButtonElement): [string, boolean, boolean] => [
     pay.innerHTML,
     pay.hasAttribute('data-busy-by'),
@@ -372,6 +388,55 @@ describe('a hold\'s words', () => {
             hold(pay, 'sending', {label: 'Loading'});
 
             expect(pay.hasAttribute('style')).toBe(false);
+        });
+
+        describe('once the page\'s width changes', () => {
+            it('drops it on a narrower page, as it would make that wider than the screen', () => {
+                const pay = heldAt(844);
+
+                turnTo(390);
+
+                expect(pay.hasAttribute('style')).toBe(false);
+                expect(pay.textContent).toBe('Loading');
+                expect(pay.disabled).toBe(true);
+
+                hold(pay, 'sending', {label: 'Still loading'});
+                expect(pay.hasAttribute('style')).toBe(false);
+
+                release(pay, 'sending');
+                expect(pay.outerHTML).toBe('<button>Pay</button>');
+            });
+
+            it('keeps it on a page that only gets wider or lower, as a phone\'s does under its keyboard', () => {
+                const pay = heldAt(390);
+
+                turnTo(390);
+                turnTo(844);
+
+                expect(pay.style.minInlineSize).toBe('812px');
+            });
+
+            it('measures again with the next wait', () => {
+                const pay = heldAt(844);
+                turnTo(390);
+                release(pay, 'sending');
+
+                idleWidth('358px');
+                hold(pay, 'sending', {label: 'Loading'});
+                expect(pay.style.minInlineSize).toBe('358px');
+
+                turnTo(320);
+                expect(pay.hasAttribute('style')).toBe(false);
+            });
+
+            it('leaves the button\'s other styles, and a button without words, alone', () => {
+                const pay = heldAt(844, '<button style="color: red">Pay</button><button id="other" style="min-inline-size: 10px">Other</button>');
+
+                turnTo(390);
+
+                expect(pay.getAttribute('style')).toBe('color: red;');
+                expect(document.querySelector('#other')!.getAttribute('style')).toBe('min-inline-size: 10px');
+            });
         });
 
         it('leaves the button\'s own styles as they are', () => {

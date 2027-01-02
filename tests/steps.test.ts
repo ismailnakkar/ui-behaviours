@@ -225,6 +225,17 @@ describe('data-show-if and data-clear-on', () => {
         expect(showing()).toEqual(['method=paypal']);
     });
 
+    it('shows and hides an svg by the attribute, as an svg has no hidden property', () => {
+        $('form').insertAdjacentHTML('beforeend', `
+            <svg id="paypal" data-show-if="method=paypal"></svg>
+            <svg id="usdt" data-show-if="method=usdt_polygon" hidden></svg>`);
+
+        click('[value="usdt_polygon"]');
+
+        expect($('#paypal').hasAttribute('hidden')).toBe(true);
+        expect($('#usdt').hasAttribute('hidden')).toBe(false);
+    });
+
     it('leaves the hints and fields of another radio group alone', () => {
         click('[name="network"][value="polygon"]');
 

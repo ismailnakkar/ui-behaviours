@@ -51,8 +51,11 @@ function endPress(): void {
     });
 }
 
-// By when the press was made: on a busy page a double click's second press is handled, or released, long after.
-function isOpening(): boolean {
+/**
+ * Whether the press under way, or else this moment, still belongs to the one that opened the last dialog. By when the
+ * press was made: on a busy page a double click's second press is handled, or released, long after.
+ */
+export function isOpening(): boolean {
     return (pressed ?? now()) - opened.at < OPENING_MS;
 }
 

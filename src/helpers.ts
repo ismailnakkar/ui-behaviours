@@ -1,3 +1,5 @@
+import type {Holdable} from './held.js';
+
 /** tabindex="-1": script may focus the element, Tab still skips it. */
 const FOCUSABLE_FROM_SCRIPT = -1;
 
@@ -38,6 +40,30 @@ export function submitMethod(form: HTMLFormElement, submitter: HTMLElement | nul
 
 export function submitTarget(form: HTMLFormElement, submitter: HTMLElement | null | undefined): string {
     return submitter?.getAttribute('formtarget') ?? form.getAttribute('target') ?? '';
+}
+
+/**
+ * The form's submit buttons: by form owner, not form.elements, which leaves image buttons out; form="…" ones outside
+ * the form count too.
+ */
+export function submitButtons(form: HTMLFormElement): Holdable[] {
+    return [...form.ownerDocument.querySelectorAll<Holdable>('button, input')]
+        .filter((element) => element.form === form && (element.type === 'submit' || element.type === 'image'));
+}
+
+/** The button that sent the form, null for a script's submit without one. */
+export function submitterOf({submitter}: SubmitEvent): Holdable | null {
+    return submitter instanceof HTMLButtonElement || submitter instanceof HTMLInputElement ? submitter : null;
+}
+
+/** Where a submit goes, read from the attributes as its method is. */
+export function submitAction(form: HTMLFormElement, submitter: HTMLElement | null | undefined): string {
+    return submitter?.getAttribute('formaction') ?? form.getAttribute('action') ?? '';
+}
+
+/** Shows or hides by the attribute, which an <svg> takes too: it has no hidden property. */
+export function setHidden(element: Element, hidden: boolean): void {
+    element.toggleAttribute('hidden', hidden);
 }
 
 /** An input or a textarea: a field with a value to copy and text to select. */
